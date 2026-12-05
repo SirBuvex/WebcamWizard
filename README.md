@@ -22,10 +22,11 @@ bereit, kann das Bild per **Freeze** anhalten (Standbild oder kurze Schleife) un
   „Galerie → Stream“, Ausrichthilfe, „Im Finder zeigen“) und **Effekte** (alle Effekte mit Stärke, Häufigkeit,
   „Schwankend“, Gruppe „Schlechte Verbindung“ mit „Jetzt auslösen“).
 - **Schwebende Steuerung (HUD) und Menüleiste:** Das HUD liegt über allen Fenstern und Spaces, auch neben
-  Videocall-Apps im Vollbild, aktiviert die App beim Klicken nicht und merkt sich seine Position. Es zeigt Status,
+  Videocall-Apps im Vollbild, aktiviert die App beim Klicken nicht und merkt sich seine Position; es bleibt immer ganz auf einem vorhandenen Bildschirm (nach
+  Monitorwechsel oder Größenänderung wird es zurückgeholt). Es zeigt Status,
   Freeze/Live, eine kompakte Galerie (Klick sendet), Effekt-Knöpfe und Ausrichten. Dieselben Bedienelemente gibt es
   im Menüleisten-Symbol (orange bei Freeze, pink bei Effekten) mit „Schwebende Steuerung zeigen/ausblenden“,
-  „WebcamWizard öffnen“, „Einstellungen …“ und „Beenden“. Das HUD hat bewusst **kein Tastenkürzel** (⇧⌘H öffnete
+  „Schwebende Steuerung zurücksetzen“ (wieder oben rechts), „WebcamWizard öffnen“, „Einstellungen …“ und „Beenden“. Das HUD hat bewusst **kein Tastenkürzel** (⇧⌘H öffnete
   in Discord die Hilfe); geöffnet wird es über das Menüleisten-Symbol oder ohne Kürzel im Menü „Steuerung“.
   Während eines Freeze sind Vorschau-Rahmen, Hinweis „FREEZE“ und das gesendete Galeriebild orange umrandet. Optional zeigt das Dock-Symbol „FREEZE“ / „FX n“.
 - **Einstellungen (⌘,):** Tabs **Quelle** (Lumix-Status, Neu verbinden, Live-View-Größe, Webcam-Status und
