@@ -56,9 +56,9 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Ausrichthilfe (nur während eines Freeze) | ⌥⌘A |
 | Protokoll ein/aus | ⌥⌘L |
 | Seitenleiste: Kamera / Bild / Passe-partout / Freeze / Effekte | ⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 |
-| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung | ⌥⌘1 … ⌥⌘5 |
+| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe | ⌥⌘1 … ⌥⌘7 |
 | Alle Effekte aus (bricht auch laufende Ausbrüche ab) | ⌥⌘0 |
-| Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge) | ⌃⌥⌘1 … |
+| Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge) | ⌃⌥⌘1 … ⌃⌥⌘9 |
 | Einstellungen | ⌘, |
 | Glas-Tuning (nur Entwicklermodus oder `-designPreview`) | ⌥⌘G, im Panel ⇧⌘C |
 
@@ -73,7 +73,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Eigene Kamera A/B | Zwei frei einstellbare Kameraformate. Im Call heißen sie „WebcamWizard Preset A (…)“ bzw. „… Preset B (…)“. |
 | Hänger | Dauereffekt: das Bild bleibt ab und zu kurz hängen (früher „Einfrieren-Fake“). |
 | Ausbruch | Einmaliger Effekt der Gruppe „Schlechte Verbindung“: Hänger, Artefakte, dann sauber zurück. |
-| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Verbindung bricht ein, Glitch, VHS, Hänger, Schlechte Auflösung). |
+| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Verbindung bricht ein, Glitch, VHS, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe). |
 | Ausrichthilfe | Nur in der Vorschau: Live-Bild mit dem Freeze darüber, um sich vor „Zurück zu Live“ auszurichten. |
 | Fokusmodus | AFS / AFC / AFF / MF der Lumix. |
 | AF-Modus | Wo die Kamera scharfstellt: Verfolgung, gesamtes Feld, Zone, 1-Feld oder Punkt. |
@@ -167,7 +167,8 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     zurück auf Live. Eingeschaltet kommen sie in zufälligen Abständen (Häufigkeit); zusätzlich löst der Blitz-Knopf
     bzw. das Kürzel sofort einen einzelnen Ausbruch aus, auch wenn der Effekt nicht an ist: **Framedrops** (⌃⌥⌘1),
     **Neuaufbau zeilenweise** (⌃⌥⌘2), **Neuaufbau in Blöcken** (⌃⌥⌘3), **Unscharf, dann schärfer** (⌃⌥⌘4),
-    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6), **Kurzer Einbruch** (⌃⌥⌘7, ab 1.6.12; bis 1.7.5 „Verbindung bricht ein“). Die
+    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6), **Kurzer Einbruch** (⌃⌥⌘7, ab 1.6.12; bis 1.7.5 „Verbindung bricht ein“),
+    **Kurzer FPS-Drop** (⌃⌥⌘8, ab 1.7.8), **Kurz kein Keyframe** (⌃⌥⌘9, ab 1.7.8). Die
     Stärke bestimmt Heftigkeit und Länge eines Ausbruchs (0,6 s bei 0 % bis 2,5 s bei 100 %). ⌥⌘0 bricht laufende
     Ausbrüche sofort ab.
   - **Kurzer Einbruch** (ab 1.6.12, ⌃⌥⌘7 löst aus; bis 1.7.5 hieß der Ausbruch „Verbindung bricht ein“): ein ganzer Einbruch wie im echten Call – 3–6 kurze
@@ -203,6 +204,30 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Häufigkeit-Regler. Kontaktbögen: `docs/schlechte-aufloesung-jpeg.png`, `docs/aufloesung-einschalten.png`,
     `docs/erholung-ausschalten.png`.
     Kontaktbögen unter `docs/effekt-*.png`.
+  - **Extremer FPS-Drop** (⌥⌘6, ab 1.7.8; Ausbruch **Kurzer FPS-Drop** ⌃⌥⌘8): dauernd nur wenige Bilder pro
+    Sekunde, unregelmäßig (Stärke: ≈ 15 fps bei 0 % bis ≈ 3 fps bei 100 %, ab und zu fällt ein Bild aus), dazu
+    zufällig längere Pausen mit Standbild (Häufigkeit: selten ≈ alle 20 s, oft ≈ alle 2 s; Länge 0,6–3 s je nach
+    Stärke). Die Auflösung bleibt voll. Der Ausbruch (2–6 s) beginnt mit einer Pause, läuft mit niedriger Bildrate
+    (eventuell noch eine Pause) und fängt sich im letzten Viertel. Gemessen (1080p): neue Bilder ≈ 1 ms (Kopie),
+    gehaltene ≈ 0 ms. Kontaktbogen mit Zeitleiste: `docs/effekt-fps-drop.png`.
+  - **Fehlender Keyframe** (⌥⌘7, ab 1.7.8; Ausbruch **Kurz kein Keyframe** ⌃⌥⌘9): ab und zu fehlt ein Keyframe.
+    Bis zum nächsten bauen Bewegungsvektoren (je Makroblock) und Restbild auf einer falschen Referenz auf – grau
+    (wie ein Decoder ohne Referenz) oder ein 2–4 s altes Bild: graue und verschmierte Flächen, Geisterkanten wo sich
+    etwas bewegt, Makroblöcke an falscher Stelle, einzelne richtige Flecken (Intra-Blöcke), die stehen bleiben.
+    Dann ist das Bild schlagartig sauber. Stärke: Dauer bis zum Keyframe (≈ 0,8–3,5 s) und Heftigkeit; Häufigkeit
+    wie bei Glitch. Der Ausbruch hängt erst kurz (0,25–0,7 s). Jedes Mal anders (Zufalls-Seed). Gemessen (1080p):
+    während des Effekts Mittel ≈ 10–11 ms, p95 ≈ 15 ms, max ≈ 25–38 ms (erstes Bild). Kontaktbogen:
+    `docs/effekt-fehlender-keyframe.png`.
+  - **Datamosh-Stil** (ab 1.7.8, im Tab „Effekte“ unter dem Ausbruch „Datamosh“ und im Freeze-Übergang „Datamosh“,
+    eine Einstellung für beide): **Klassisch (Keyframe fehlt)** wie bisher; **Bewegungs-Verschmieren** – das
+    Bewegungsfeld bleibt bestehen, die Pixel wandern mit der Bewegung weiter (P-Frame-Bloom), mit eigenen Reglern
+    **Verschmieren** (wie weit und wie lange die Bewegung nachwirkt) und **Mosh-Dauer** (0,5–5 s bis zum Keyframe;
+    der Ausbruch wird so lang wie nötig, im Übergang endet es spätestens kurz vor dessen Ende); **Makroblöcke** –
+    ein Vektor je Block, das alte Bild verschiebt sich in harten Blöcken; **Farbschlieren** – die Helligkeit
+    stimmt, die Farben hängen am alten Bild. Gemessen (1080p, Stärke 100 %): Mittel 7–9 ms, p95 12–16 ms.
+    Kontaktbogen: `docs/datamosh-stile.png`. Datamosh als eigener Dauereffekt gibt es bewusst nicht: der
+    Ausbruch kehrt eingeschaltet ohnehin zufällig wieder, und das dauerhafte Bauen auf falscher Referenz deckt
+    „Fehlender Keyframe“ ab.
   - **Galerie** (Galerie-Leiste unter der Vorschau): Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
     **Mehrfachauswahl** (ab 1.6.7): ⌘-Klick schaltet einen Freeze in die Auswahl, ⇧-Klick wählt einen Bereich, ⌘A alle

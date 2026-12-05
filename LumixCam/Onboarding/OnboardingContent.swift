@@ -112,7 +112,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
             ]
         case .effects:
             [
-                OnboardingPoint("tv", "Dauereffekte wie „Verbindung bricht ein“, Glitch oder VHS", shortcut: "⌥⌘1–5"),
+                OnboardingPoint("tv", "Dauereffekte wie „Verbindung bricht ein“, Glitch oder VHS", shortcut: "⌥⌘1–7"),
                 OnboardingPoint("antenna.radiowaves.left.and.right.slash", "„Schlechte Verbindung“: einzelne Aussetzer auf Knopfdruck"),
                 OnboardingPoint("xmark.octagon", "Notschalter: alle Effekte sofort aus", shortcut: AppShortcut.effectsAllOff.label),
             ]
