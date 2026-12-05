@@ -143,10 +143,10 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connPermanent: "Wie unscharf das Bild bleibt: etwa 360p (0 %) bis 144p (100 %). Während der Effekt läuft, folgt das Bild dem Regler gleitend in etwa einer halben Sekunde."
         case .connBreakdown: "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang der Hänger ist und wie lange es schlecht bleibt."
         case .fpsDrop: "Wie wenige Bilder pro Sekunde ankommen (etwa 15 fps bei 0 % bis 3 fps bei 100 %) und wie lang die Pausen sind (etwa 0,6 s bis 3 s)."
-        case .missingKeyframe: "Wie stark die Bewegung das falsche Bild verschiebt und verschmiert. Wirkt sofort, auch während der Effekt läuft."
+        case .missingKeyframe: "Wie niedrig die Bitrate ist: stärker heißt gröbere Korrekturen – das falsche Bild bleibt länger stehen und verschmiert mehr. Wirkt sofort, auch während der Effekt läuft."
         case .connFpsDrop: "Wie lang der Ausbruch ist (etwa 2 s bei 0 % bis 6 s bei 100 %), wie wenige Bilder pro Sekunde kommen und wie lang die Pause am Anfang ist."
-        case .connMissingKeyframe: "Keyframe-Abstand (etwa 0,8 s bei 0 % bis 3,5 s bei 100 %; der Ausbruch dauert so viele Abstände, wie Keyframes übersprungen werden) und wie stark die Bewegung das falsche Bild verschiebt."
-        case .connDatamosh: "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %). Beim Stil „Bewegungs-Verschmieren“ bestimmt die Dauer der Datamosh-Optionen die Länge."
+        case .connMissingKeyframe: "Keyframe-Abstand (etwa 0,8 s bei 0 % bis 3,5 s bei 100 %; der Ausbruch dauert so viele Abstände, wie Keyframes übersprungen werden) und wie niedrig die Bitrate ist (stärker: das falsche Bild bleibt länger stehen)."
+        case .connDatamosh: "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %). Außer bei „Farbschlieren“ bestimmt die Mosh-Dauer der Datamosh-Optionen die Länge; die Stärke senkt zusätzlich die Bitrate."
         default: group == .connection ? "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %)." : "Wie stark der Effekt ist."
         }
     }
@@ -369,8 +369,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             return KeyframeLossRun.duration(strength: strength, skipped: skippedKeyframes, random: rng.unit())
         }
         let d = burstDuration(kind, strength: strength, random: rng.unit())
-        // Datamosh "Bewegungs-Verschmieren": its own duration (after the hang) decides the length.
-        if kind == .connDatamosh, datamosh.style == .smear { return max(d, (datamosh.smearDuration + 0.25) / 0.62) }
+        // Datamosh on the codec emulation: its Mosh-Dauer (after the hang) decides the length.
+        if kind == .connDatamosh, datamosh.style.usesCodec { return max(d, (datamosh.smearDuration + 0.25) / 0.62) }
         return d
     }
 
