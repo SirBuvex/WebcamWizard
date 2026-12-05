@@ -21,7 +21,7 @@ packages:
     path: Packages/LumixPTP
 
 targets:
-  LumixCam:
+  WebcamWizard:
     type: application
     platform: macOS
     sources:

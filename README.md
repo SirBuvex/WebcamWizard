@@ -385,10 +385,10 @@ Der Verschlusswinkel (Property `0x02000034`, Hundertstel Grad) wurde direkt an d
 ## App bauen und starten
 
 ```bash
-xcodebuild -project LumixCam.xcodeproj -scheme LumixCam -configuration Debug -derivedDataPath build build
+xcodebuild -project LumixCam.xcodeproj -scheme WebcamWizard -configuration Debug -derivedDataPath build build
 ```
 
-Das Ergebnis ist `build/Build/Products/Debug/WebcamWizard.app` (Projekt und Schema heißen weiter „LumixCam“).
+Das Ergebnis ist `build/Build/Products/Debug/WebcamWizard.app` (Target und Schema heißen „WebcamWizard“, das Projekt weiter „LumixCam“).
 Alternativ `LumixCam.xcodeproj` in Xcode öffnen und ▶︎ drücken. Vorschau und Steuerung funktionieren auch ohne
 installierte virtuelle Kamera.
 
