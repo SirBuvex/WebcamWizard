@@ -210,13 +210,21 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Stärke). Die Auflösung bleibt voll. Der Ausbruch (2–6 s) beginnt mit einer Pause, läuft mit niedriger Bildrate
     (eventuell noch eine Pause) und fängt sich im letzten Viertel. Gemessen (1080p): neue Bilder ≈ 1 ms (Kopie),
     gehaltene ≈ 0 ms. Kontaktbogen mit Zeitleiste: `docs/effekt-fps-drop.png`.
-  - **Fehlender Keyframe** (⌥⌘7, ab 1.7.8; Ausbruch **Kurz kein Keyframe** ⌃⌥⌘9): ab und zu fehlt ein Keyframe.
-    Bis zum nächsten bauen Bewegungsvektoren (je Makroblock) und Restbild auf einer falschen Referenz auf – grau
-    (wie ein Decoder ohne Referenz) oder ein 2–4 s altes Bild: graue und verschmierte Flächen, Geisterkanten wo sich
-    etwas bewegt, Makroblöcke an falscher Stelle, einzelne richtige Flecken (Intra-Blöcke), die stehen bleiben.
-    Dann ist das Bild schlagartig sauber. Stärke: Dauer bis zum Keyframe (≈ 0,8–3,5 s) und Heftigkeit; Häufigkeit
-    wie bei Glitch. Der Ausbruch hängt erst kurz (0,25–0,7 s). Jedes Mal anders (Zufalls-Seed). Gemessen (1080p):
-    während des Effekts Mittel ≈ 10–11 ms, p95 ≈ 15 ms, max ≈ 25–38 ms (erstes Bild). Kontaktbogen:
+  - **Fehlender Keyframe** (⌥⌘7, ab 1.7.8; Ausbruch **Kurz kein Keyframe** ⌃⌥⌘9; ab 1.7.10 überarbeitet): es fehlt
+    nur der Keyframe, alles andere läuft weiter. Die P-Frames wenden Bewegung (je Makroblock) und Änderungen des
+    Livebilds fortlaufend auf eine falsche Referenz an – grau (wie ein Decoder ohne Referenz) oder ein 2–4 s altes
+    Bild: das Bild lebt mit, aber auf falscher Basis (graue und verschmierte Flächen, Geisterkanten, wo sich etwas
+    bewegt). Kein Hänger, keine zusätzlichen Störungen, keine nach und nach einlaufenden richtigen Blöcke; mit dem
+    nächsten ankommenden Keyframe ist das Bild schlagartig sauber.
+    - **Dauereffekt (⌥⌘7):** solange er an ist, wird jeder Keyframe übersprungen, der Fehler baut sich durchgehend
+      weiter auf. Ausschalten: der nächste Keyframe kommt, sofort sauber (⌥⌘0 ebenso). Stärke: wie stark die
+      Bewegung das falsche Bild verschiebt (wirkt live); kein Häufigkeit-Regler mehr.
+    - **Ausbruch (⌃⌥⌘9):** Einstellung **Übersprungene Keyframes** (1–5, Standard 1; gespeichert unter
+      `liveEffect.connMissingKeyframe.skippedKeyframes`). Das Bild bleibt n Keyframe-Abstände auf falscher Referenz
+      und wird beim (n+1)-ten Keyframe sauber. Der Abstand kommt aus der Stärke (≈ 0,8 s bei 0 % bis 3,5 s bei
+      100 %, ±10 %); die Zeile zeigt die ungefähre Dauer. Häufigkeit wie bei den anderen Ausbrüchen.
+    Jedes Mal anders (Zufalls-Seed). Gemessen (1080p): während des Effekts Mittel ≈ 11 ms, p95 ≈ 15 ms, max
+    ≈ 21–46 ms (erstes Bild). Kontaktbogen (1 und 3 übersprungene Keyframes, Dauereffekt über 20 s):
     `docs/effekt-fehlender-keyframe.png`.
   - **Datamosh-Stil** (ab 1.7.8, im Tab „Effekte“ unter dem Ausbruch „Datamosh“ und im Freeze-Übergang „Datamosh“,
     eine Einstellung für beide): **Klassisch (Keyframe fehlt)** wie bisher; **Bewegungs-Verschmieren** – das
