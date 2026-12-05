@@ -152,7 +152,12 @@ struct FreezeSection: View {
 
     @State private var renaming: FreezeItem?
     @State private var newName = ""
-    @State private var deleting: FreezeItem?
+    /// Freezes waiting for the delete confirmation (only asked from two items on).
+    @State private var deleting: [FreezeItem] = []
+    /// Multiple selection in the gallery (⌘-click, ⇧-click, ⌘A); `anchor` for ⇧-click ranges.
+    @State private var selection: Set<UUID> = []
+    @State private var anchor: UUID?
+    @FocusState private var galleryFocused: Bool
 
     var body: some View {
         HStack {
@@ -167,7 +172,7 @@ struct FreezeSection: View {
             ForEach(AppModel.FreezeMode.allCases) { Text($0.label).tag($0) }
         }
         .pickerStyle(.segmented)
-        .help("Standbild: das letzte Bild. Kurze Schleife: die letzten Sekunden laufen vorwärts und rückwärts (ohne Sprung). Für die Schleife puffert die App laufend die letzten Sekunden.")
+        .help("Standbild: das letzte Bild. Kurze Schleife: die letzten Sekunden laufen in einer Schleife (hin und zurück oder nur vorwärts, siehe unten). Für die Schleife puffert die App laufend die letzten Sekunden. Die Wendepunkt-Einstellungen gelten auch für Schleifen aus der Galerie.")
         if model.freezeMode == .loop {
             LabeledContent {
                 HStack {
@@ -179,8 +184,152 @@ struct FreezeSection: View {
             } label: {
                 Text("Länge der Schleife")
             }
+            LoopTurnControls(playback: $model.loopPlayback)
         }
-        Picker("Übergang", selection: $model.freezeTransition.kind) {
+        FreezeTransitionPicker(title: "Übergang zurück zu Live", transition: $model.freezeTransition)
+            .help("Beim Zurück zu Live. Ein gerade aufgenommener Freeze wechselt immer sofort; für das Senden aus der Galerie gilt der Galerie-Übergang weiter unten.")
+        Button {
+            model.testFreezeTransition()
+        } label: {
+            Label("Übergang testen", systemImage: "play.circle")
+        }
+        .disabled(model.freezeActive || model.freezeTesting)
+        .help("Friert kurz das aktuelle Bild ein (ohne es in der Galerie zu speichern) und kehrt mit dem gewählten Übergang zu Live zurück – auch im Stream der virtuellen Kamera zu sehen.")
+        Text("Format, Passe-partout mit Übergängen, LUT, Bildregler und Effekte gelten auch für einen Freeze und lassen sich währenddessen ändern.")
+            .font(.caption).foregroundStyle(.secondary)
+
+        FreezeTransitionPicker(title: "Übergang in Galerie-Freeze", transition: $model.galleryTransition)
+            .help("Gilt für die ganze Galerie: mit diesem Übergang wechselt der Stream zu einem Freeze, den du unten anklickst. Zum Ausprobieren einfach ein Bild der Galerie anklicken.")
+        gallery
+            .alert("Freeze umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Name", text: $newName)
+                Button("Umbenennen") { if let item = renaming { library.rename(item, to: newName) }; renaming = nil }
+                Button("Abbrechen", role: .cancel) { renaming = nil }
+            }
+            .confirmationDialog("\(deleting.count) Freezes löschen?", isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
+                Button("In den Papierkorb", role: .destructive) { remove(deleting) }
+                Button("Abbrechen", role: .cancel) { deleting = [] }
+            } message: {
+                Text("Die Freezes werden in den Papierkorb gelegt.")
+            }
+            .onChange(of: library.items.map(\.id)) { _, ids in selection.formIntersection(ids) }
+    }
+
+    @ViewBuilder private var gallery: some View {
+        if library.items.isEmpty {
+            Text("Noch keine Freezes. Jeder Freeze wird hier automatisch gespeichert.")
+                .font(.caption).foregroundStyle(.secondary)
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 10)], spacing: 10) {
+                ForEach(library.items) { item in
+                    FreezeThumbnail(item: item, active: model.freezeActive && model.activeFreezeID == item.id,
+                                    selected: selection.contains(item.id))
+                        .onTapGesture { click(item) }
+                        .contextMenu { menu(for: item) }
+                        .help("Klick: senden (mit dem Galerie-Übergang). ⌘-Klick / ⇧-Klick: auswählen, ohne zu senden. Rechtsklick: umbenennen, löschen.")
+                }
+            }
+            .padding(.vertical, 4)
+            .focusable()
+            .focusEffectDisabled()
+            .focused($galleryFocused)
+            .onDeleteCommand { deleteRequested(selectedItems) }
+            .onKeyPress(characters: ["a"], phases: .down) { press in
+                guard press.modifiers.contains(.command) else { return .ignored }
+                selectAll()
+                return .handled
+            }
+            // ⌘A arrives as the Edit menu's "Select All" when the gallery has focus.
+            .onCommand(#selector(NSText.selectAll(_:))) { selectAll() }
+            .onExitCommand { clearSelection() }
+        }
+        if !selection.isEmpty {
+            HStack {
+                Text("\(selection.count) ausgewählt").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Alle") { selectAll() }.buttonStyle(.borderless).font(.caption)
+                Button("Auswahl aufheben") { clearSelection() }.buttonStyle(.borderless).font(.caption)
+                Button(role: .destructive) { deleteRequested(selectedItems) } label: {
+                    Label(selection.count == 1 ? "Löschen" : "\(selection.count) löschen", systemImage: "trash")
+                }
+                .help("Ausgewählte Freezes in den Papierkorb legen (Entf/⌫). Ab zwei Freezes wird kurz nachgefragt.")
+            }
+        }
+        HStack {
+            if model.freezeActive {
+                Button("Zurück zu Live") { model.goLive() }
+            }
+            Spacer()
+            Button("Im Finder zeigen") { library.revealInFinder() }
+                .buttonStyle(.borderless).font(.caption)
+        }
+    }
+
+    private var selectedItems: [FreezeItem] { library.items.filter { selection.contains($0.id) } }
+
+    /// Plain click sends – unless a selection exists: then it only clears the selection, so a
+    /// click meant for selecting can never send a freeze by accident. ⌘/⇧ only select.
+    private func click(_ item: FreezeItem) {
+        galleryFocused = true
+        let flags = NSEvent.modifierFlags
+        if flags.contains(.shift), let anchor, let from = library.items.firstIndex(where: { $0.id == anchor }),
+           let to = library.items.firstIndex(where: { $0.id == item.id }) {
+            selection.formUnion(library.items[min(from, to) ... max(from, to)].map(\.id))
+        } else if flags.contains(.command) || flags.contains(.shift) {
+            if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+            anchor = item.id
+        } else if !selection.isEmpty {
+            clearSelection()
+        } else {
+            model.sendFreeze(item)
+        }
+    }
+
+    @ViewBuilder private func menu(for item: FreezeItem) -> some View {
+        let group = selection.contains(item.id) && selection.count > 1 ? selectedItems : [item]
+        if group.count == 1 {
+            Button("Senden") { model.sendFreeze(item) }
+            Button("Umbenennen …") { newName = item.name; renaming = item }
+            Button("Auswählen") { selection.insert(item.id); anchor = item.id; galleryFocused = true }
+            Divider()
+            Button("Löschen", role: .destructive) { deleteRequested([item]) }
+        } else {
+            Button("Auswahl aufheben") { clearSelection() }
+            Divider()
+            Button("\(group.count) Freezes löschen …", role: .destructive) { deleteRequested(group) }
+        }
+    }
+
+    private func selectAll() {
+        selection = Set(library.items.map(\.id))
+        galleryFocused = true
+    }
+
+    private func clearSelection() {
+        selection = []
+        anchor = nil
+    }
+
+    /// One freeze goes straight to the Trash; from two on a short confirmation.
+    private func deleteRequested(_ items: [FreezeItem]) {
+        guard !items.isEmpty else { return }
+        if items.count >= 2 { deleting = items } else { remove(items) }
+    }
+
+    private func remove(_ items: [FreezeItem]) {
+        model.deleteFreezes(items)
+        selection.subtract(items.map(\.id))
+        deleting = []
+    }
+}
+
+/// Picker (grouped by category), description and duration of one freeze transition.
+struct FreezeTransitionPicker: View {
+    let title: String
+    @Binding var transition: FreezeTransition
+
+    var body: some View {
+        Picker(title, selection: $transition.kind) {
             ForEach(FreezeTransitionKind.Category.allCases, id: \.self) { category in
                 let items = FreezeTransitionKind.allCases.filter { $0.category == category }
                 if category == .standard {
@@ -192,14 +341,13 @@ struct FreezeSection: View {
                 }
             }
         }
-        .help("Beim Senden eines gespeicherten Freeze und beim Zurück zu Live. Ein gerade aufgenommener Freeze wechselt immer sofort.")
-        Text(model.freezeTransition.kind.summary)
+        Text(transition.kind.summary)
             .font(.caption).foregroundStyle(.secondary)
-        if model.freezeTransition.kind != .cut {
+        if transition.kind != .cut {
             LabeledContent {
                 HStack {
-                    Slider(value: $model.freezeTransition.duration, in: FreezeTransition.durationRange)
-                    Text(model.freezeTransition.duration.formatted(.number.precision(.fractionLength(1))) + " s")
+                    Slider(value: $transition.duration, in: FreezeTransition.durationRange)
+                    Text(transition.duration.formatted(.number.precision(.fractionLength(1))) + " s")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
                 }
@@ -207,64 +355,48 @@ struct FreezeSection: View {
                 Text("Dauer")
             }
         }
-        Button {
-            model.testFreezeTransition()
-        } label: {
-            Label("Übergang testen", systemImage: "play.circle")
-        }
-        .disabled(model.freezeActive || model.freezeTesting)
-        .help("Friert kurz das aktuelle Bild ein (ohne es in der Galerie zu speichern) und kehrt mit dem gewählten Übergang zu Live zurück – auch im Stream der virtuellen Kamera zu sehen.")
-        Text("Format, Passe-partout mit Übergängen, LUT und Bildregler gelten auch für einen Freeze und lassen sich währenddessen ändern.")
-            .font(.caption).foregroundStyle(.secondary)
-
-        gallery
-            .alert("Freeze umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-                TextField("Name", text: $newName)
-                Button("Umbenennen") { if let item = renaming { library.rename(item, to: newName) }; renaming = nil }
-                Button("Abbrechen", role: .cancel) { renaming = nil }
-            }
-            .confirmationDialog("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-                Button("In den Papierkorb", role: .destructive) { if let item = deleting { model.deleteFreeze(item) }; deleting = nil }
-                Button("Abbrechen", role: .cancel) { deleting = nil }
-            } message: {
-                Text("Der Freeze wird in den Papierkorb gelegt.")
-            }
     }
+}
 
-    @ViewBuilder private var gallery: some View {
-        if library.items.isEmpty {
-            Text("Noch keine Freezes. Jeder Freeze wird hier automatisch gespeichert.")
-                .font(.caption).foregroundStyle(.secondary)
-        } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 10)], spacing: 10) {
-                ForEach(library.items) { item in
-                    FreezeThumbnail(item: item, active: model.freezeActive && model.activeFreezeID == item.id)
-                        .onTapGesture { model.sendFreeze(item) }
-                        .contextMenu {
-                            Button("Senden") { model.sendFreeze(item) }
-                            Button("Umbenennen …") { newName = item.name; renaming = item }
-                            Divider()
-                            Button("Löschen …", role: .destructive) { deleting = item }
-                        }
-                        .help("Klick: an die virtuelle Kamera senden (mit Übergang). Rechtsklick: umbenennen, löschen.")
-                }
-            }
-            .padding(.vertical, 4)
+/// Turning points of a loop freeze: ping-pong or forward only, hold and braking.
+struct LoopTurnControls: View {
+    @Binding var playback: LoopPlayback
+
+    var body: some View {
+        Picker("Wendepunkte", selection: $playback.mode) {
+            ForEach(LoopPlayback.Mode.allCases) { Text($0.label).tag($0) }
         }
-        HStack {
-            if model.freezeActive {
-                Button("Zurück zu Live") { model.goLive() }
+        .pickerStyle(.segmented)
+        .help("Hin und zurück: vorwärts, dann rückwärts – nie ein Sprung. Nur vorwärts: am Ende kurz halten, dann von vorn; der Sprung zum Anfang wird in 0,3 s weich überblendet, damit er nicht wie ein Schnitt wirkt.")
+        LabeledContent {
+            HStack {
+                Slider(value: $playback.hold, in: LoopPlayback.holdRange, step: 0.1)
+                Text(playback.hold.formatted(.number.precision(.fractionLength(1))) + " s")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
             }
-            Spacer()
-            Button("Im Finder zeigen") { library.revealInFinder() }
-                .buttonStyle(.borderless).font(.caption)
+        } label: {
+            Text("Halten")
         }
+        .help("So lange steht das Bild an jedem Wendepunkt still.")
+        LabeledContent {
+            HStack {
+                Slider(value: $playback.braking, in: 0 ... 1)
+                Text(playback.braking == 0 ? "aus" : "\(Int((playback.braking * 100).rounded())) %")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+            }
+        } label: {
+            Text("Abbremsen")
+        }
+        .help("0 = wie bisher ohne Abbremsen. Höher: Die Schleife wird zu den Enden hin weich langsamer und läuft danach weich wieder an (bis 0,9 s, höchstens knapp die halbe Schleife). Zwischenbilder werden dabei überblendet.")
     }
 }
 
 struct FreezeThumbnail: View {
     let item: FreezeItem
     let active: Bool
+    var selected = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -290,8 +422,21 @@ struct FreezeThumbnail: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(active ? Color.cyan : Color.secondary.opacity(0.3), lineWidth: active ? 3 : 1))
+            .overlay(alignment: .topLeading) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.accentColor)
+                        .shadow(radius: 2)
+                        .padding(4)
+                }
+            }
             Text(item.name).font(.caption2).lineLimit(2).truncationMode(.middle)
         }
+        .padding(selected ? 3 : 0)
+        .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
     }
 }

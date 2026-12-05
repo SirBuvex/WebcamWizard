@@ -53,15 +53,9 @@ struct PreviewView: View {
                 .padding()
             }
         } banner: {
-            if model.freezeActive {
-                // Unmistakable: the stream shows a freeze, not the live picture.
-                PreviewBanner(text: model.activeFreezeIsLoop ? "FREEZE – Schleife wird gesendet" : "FREEZE – Standbild wird gesendet",
-                              short: "FREEZE", systemImage: "snowflake")
-            } else if model.demoPlaying {
-                PreviewBanner(text: "Vorschau: Übergang „\(model.passepartoutTransition.label)“ – der Stream bleibt unverändert",
-                              short: "Vorschau: Übergang „\(model.passepartoutTransition.label)“",
-                              systemImage: "play.fill", font: .caption,
-                              background: .black.opacity(0.6), foreground: .white)
+            VStack(alignment: .leading, spacing: 6) {
+                freezeOrDemoBanner
+                EffectsBanner()
             }
         } inset: {
             // While frozen: the real live picture, small, so you see what happens meanwhile.
@@ -70,6 +64,19 @@ struct PreviewView: View {
             }
         } action: {
             FreezeButton()
+        }
+    }
+
+    @ViewBuilder private var freezeOrDemoBanner: some View {
+        if model.freezeActive {
+            // Unmistakable: the stream shows a freeze, not the live picture.
+            PreviewBanner(text: model.activeFreezeIsLoop ? "FREEZE – Schleife wird gesendet" : "FREEZE – Standbild wird gesendet",
+                          short: "FREEZE", systemImage: "snowflake")
+        } else if model.demoPlaying {
+            PreviewBanner(text: "Vorschau: Übergang „\(model.passepartoutTransition.label)“ – der Stream bleibt unverändert",
+                          short: "Vorschau: Übergang „\(model.passepartoutTransition.label)“",
+                          systemImage: "play.fill", font: .caption,
+                          background: .black.opacity(0.6), foreground: .white)
         }
     }
 
@@ -284,6 +291,8 @@ struct SettingsPanel: View {
             } header: {
                 Text("Freeze & Galerie")
             }
+
+            Section("Effekte") { EffectsSection() }
 
             if model.source == .lumix {
                 lumixSections

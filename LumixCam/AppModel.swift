@@ -369,7 +369,8 @@ final class AppModel: ObservableObject {
     @Published var loopSeconds = min(max(UserDefaults.standard.object(forKey: "freezeLoopSeconds") as? Double ?? 3, 1), LoopRecorder.maxSeconds) {
         didSet { UserDefaults.standard.set(loopSeconds, forKey: "freezeLoopSeconds"); configureRecorder() }
     }
-    /// Transition when sending a saved freeze and when going back to live (a fresh freeze cuts).
+    /// Transition when going back to live (a fresh freeze cuts). Keys kept from 1.6 (then also
+    /// used for gallery sends).
     @Published var freezeTransition = FreezeTransition(
         kind: FreezeTransitionKind(rawValue: UserDefaults.standard.string(forKey: "freezeTransitionKind") ?? "") ?? .crossfade,
         duration: min(max(UserDefaults.standard.object(forKey: "freezeTransitionDuration") as? Double ?? 0.8, FreezeTransition.durationRange.lowerBound),
@@ -377,6 +378,41 @@ final class AppModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(freezeTransition.kind.rawValue, forKey: "freezeTransitionKind")
             UserDefaults.standard.set(freezeTransition.duration, forKey: "freezeTransitionDuration")
+        }
+    }
+    /// Transition into a freeze sent from the gallery (one setting for the whole gallery). On the
+    /// first start with this setting it takes over the "back to live" transition.
+    @Published var galleryTransition = AppModel.storedGalleryTransition() {
+        didSet {
+            UserDefaults.standard.set(galleryTransition.kind.rawValue, forKey: "galleryTransitionKind")
+            UserDefaults.standard.set(galleryTransition.duration, forKey: "galleryTransitionDuration")
+        }
+    }
+
+    private static func storedGalleryTransition() -> FreezeTransition {
+        let d = UserDefaults.standard
+        if d.string(forKey: "galleryTransitionKind") == nil {
+            // First start with a separate gallery transition: copy the shared one.
+            d.set(d.string(forKey: "freezeTransitionKind") ?? FreezeTransitionKind.crossfade.rawValue, forKey: "galleryTransitionKind")
+            d.set(d.object(forKey: "freezeTransitionDuration") as? Double ?? 0.8, forKey: "galleryTransitionDuration")
+        }
+        return FreezeTransition(
+            kind: FreezeTransitionKind(rawValue: d.string(forKey: "galleryTransitionKind") ?? "") ?? .crossfade,
+            duration: min(max(d.object(forKey: "galleryTransitionDuration") as? Double ?? 0.8, FreezeTransition.durationRange.lowerBound),
+                          FreezeTransition.durationRange.upperBound))
+    }
+
+    /// How a loop freeze turns around (ping-pong or forward only, hold, braking).
+    @Published var loopPlayback = LoopPlayback(
+        mode: LoopPlayback.Mode(rawValue: UserDefaults.standard.string(forKey: "loopTurnMode") ?? "") ?? .pingPong,
+        hold: min(max(UserDefaults.standard.object(forKey: "loopTurnHold") as? Double ?? 0, LoopPlayback.holdRange.lowerBound),
+                  LoopPlayback.holdRange.upperBound),
+        braking: min(max(UserDefaults.standard.object(forKey: "loopTurnBraking") as? Double ?? 0, 0), 1)) {
+        didSet {
+            UserDefaults.standard.set(loopPlayback.mode.rawValue, forKey: "loopTurnMode")
+            UserDefaults.standard.set(loopPlayback.hold, forKey: "loopTurnHold")
+            UserDefaults.standard.set(loopPlayback.braking, forKey: "loopTurnBraking")
+            stage.loopPlayback = loopPlayback
         }
     }
 
@@ -397,6 +433,9 @@ final class AppModel: ObservableObject {
     // not make the health check report a frozen picture.
     private var connectedAt = -Double.infinity
     private var lastFrameAt = -Double.infinity
+    /// Last frame of the active source, Lumix or webcam (the Lumix-only `lastFrameAt` feeds the
+    /// health check). Decides whether the transition demo has to draw its test picture itself.
+    private var lastSourceFrameAt = -Double.infinity
     private var autoReconnects = 0
     private var refreshToken = 0
     private var lastSinkFailure: String?
@@ -459,7 +498,8 @@ final class AppModel: ObservableObject {
     private static func now() -> Double { ProcessInfo.processInfo.systemUptime }
     private let sink = VirtualCameraSink()
     /// Live/freeze switch, transitions, adjustments and rendering for every source.
-    private lazy var stage = OutputStage(renderer: renderer, previewRenderer: previewRenderer, adjuster: adjuster, sink: sink)
+    private lazy var stage = OutputStage(renderer: renderer, previewRenderer: previewRenderer, adjuster: adjuster, sink: sink,
+                                         effects: LiveEffectsController.shared.processor)
     /// Ring buffer of the last seconds (only while the loop freeze is chosen).
     private let recorder = LoopRecorder()
     let webcam = WebcamController()
@@ -774,9 +814,11 @@ final class AppModel: ObservableObject {
         let onFrame: @MainActor (CGImage, PreviewFrame?, Double?) -> Void = { [weak self] image, output, fps in
             guard let self, self.isCurrent(camera, session), self.source == .lumix else { return }
             self.preview.image = image
-            if let output { self.preview.output = output }
+            // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
+            if let output, stage.showsLive { self.preview.output = output }
             if let fps { self.preview.fps = fps }
             self.lastFrameAt = Self.now()
+            self.lastSourceFrameAt = self.lastFrameAt
             self.autoReconnects = 0
             if self.liveViewStarting { self.liveViewStarting = false }
             if self.connectionProblem != nil { self.connectionProblem = nil }
@@ -862,7 +904,7 @@ final class AppModel: ObservableObject {
                 while Self.now() < end {
                     guard !Task.isCancelled, let self else { return }
                     // No live frames: draw the test picture here (else the pump draws the preview).
-                    if Self.now() - self.lastFrameAt > 0.3, !self.freezeActive, let testImage {
+                    if Self.now() - self.lastSourceFrameAt > 0.3, !self.freezeActive, let testImage {
                         self.preview.output = renderer.renderPreview(testImage)
                     }
                     try? await Task.sleep(nanoseconds: 33_000_000)
@@ -879,7 +921,7 @@ final class AppModel: ObservableObject {
         guard demoPlaying else { return }
         demoPlaying = false
         previewRenderer.passepartout = passepartoutSetting
-        if Self.now() - lastFrameAt > 0.3, !freezeActive { preview.output = nil }
+        if Self.now() - lastSourceFrameAt > 0.3, !freezeActive { preview.output = nil }
     }
 
     /// 4:3 test picture for the transition preview without camera (grey gradient, grid, a "face").
@@ -1321,6 +1363,7 @@ extension AppModel {
     func setUpSourcesAndFreeze() {
         configureRecorder()
         let stage = self.stage, recorder = self.recorder
+        stage.loopPlayback = loopPlayback
         stage.onPreview = { [weak self] frame in
             Task { @MainActor in
                 guard let self, self.freezeActive || frame != nil else { return }
@@ -1341,7 +1384,9 @@ extension AppModel {
     private func webcamFrame(_ image: CGImage, output: PreviewFrame?) {
         guard source.webcamID != nil else { return }
         preview.image = image
-        if let output { preview.output = output }
+        // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
+        if let output, stage.showsLive { preview.output = output }
+        lastSourceFrameAt = Self.now()
         webcamFrames += 1
         let now = ProcessInfo.processInfo.systemUptime
         if now - webcamWindowStart >= 1 {
@@ -1461,7 +1506,7 @@ extension AppModel {
         }
     }
 
-    /// Sends a saved freeze from the gallery (with the chosen transition).
+    /// Sends a saved freeze from the gallery (with the gallery transition).
     func sendFreeze(_ item: FreezeItem) {
         Task {
             guard let clip = await freezes.loadClip(item) else {
@@ -1470,7 +1515,7 @@ extension AppModel {
             }
             endFreezeTest()
             stopTransitionDemo()
-            stage.show(clip, transition: freezeTransition)
+            stage.show(clip, transition: galleryTransition)
             freezeActive = true
             activeFreezeID = item.id
             activeFreezeIsLoop = clip.isLoop
@@ -1497,8 +1542,16 @@ extension AppModel {
     }
 
     func deleteFreeze(_ item: FreezeItem) {
-        // The clip in use stays in memory until live; the file goes to the Trash.
-        freezes.delete(item)
+        deleteFreezes([item])
+    }
+
+    /// Moves freezes to the Trash. If the one being sent is among them, back to live first
+    /// (with the chosen transition; the clip stays in memory until the transition is done).
+    func deleteFreezes(_ items: [FreezeItem]) {
+        guard !items.isEmpty else { return }
+        if freezeActive, let id = activeFreezeID, items.contains(where: { $0.id == id }) { goLive() }
+        freezes.delete(items)
+        append(items.count == 1 ? "Freeze „\(items[0].name)“ in den Papierkorb gelegt" : "\(items.count) Freezes in den Papierkorb gelegt")
     }
 
     /// Click in the preview: Lumix AF area, or a webcam's focus/exposure point.
