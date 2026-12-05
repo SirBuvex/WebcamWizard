@@ -55,7 +55,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .vhs: "VHS / Rauschen"
         case .freezeFake: "Einfrieren-Fake"
         case .lowResolution: "Schlechte Auflösung"
-        case .connBreakdown: "Verbindung bricht ein"
+        case .connBreakdown: "Kurzer Verbindungseinbruch"
         default: transition?.label ?? rawValue
         }
     }
@@ -87,7 +87,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connFrameDrops: "Das Bild hängt kurz, dann läuft es stockend weiter (fehlende und doppelte Bilder), bis es sich fängt."
         case .connRowRebuild: "Das Bild hängt, dann baut sich das aktuelle ruckweise von oben nach unten neu auf."
         case .connBlockRebuild: "Das Bild hängt, dann kommt das aktuelle Bild Slice für Slice zurück (Makroblock-Zeilen, einzelne verspätet), erst komprimiert, dann scharf."
-        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders. Dauerhaft: der Dauereffekt „Verbindung bricht ein“ (⌥⌘1)."
+        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders. Dauerhaft und ohne Erholung: der Dauereffekt „Verbindung bricht ein“ (⌥⌘1)."
         case .connBlurSharpen: "Das Bild hängt, dann kommt es grob und matschig zurück und wird in wenigen Stufen wieder scharf."
         case .connDatamosh: "Das Bild hängt, dann verschmiert die Bewegung die Pixel des hängenden Bilds, bis ein sauberes Bild alles ersetzt."
         case .connFrozenRegions: "Das Bild hängt, dann läuft es weiter – nur einige Rechtecke bleiben noch stehen und lösen sich nacheinander."

@@ -151,7 +151,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Zurück zu Live mit **Vorlauf** (Regler „Vorlauf“, 0–8 s, Standard 3 s, gespeichert unter
     `freezeRecoveryPreroll`): erst bricht das Netz im laufenden Freeze ein (Drops, Hänger, Stufen herunter bis
     unscharf), dann die Erholung ins Livebild. Läuft gerade „Verbindung bricht ein“ (Dauereffekt ⌥⌘1 oder ein
-    Ausbruch ⌃⌥⌘7), entfällt der Vorlauf: die Erholung startet auf dessen Stufe und schaltet den Effekt aus, das
+    Ausbruch „Kurzer Verbindungseinbruch“ ⌃⌥⌘7), entfällt der Vorlauf: die Erholung startet auf dessen Stufe und schaltet den Effekt aus, das
     Livebild ist danach sauber. Zeitleiste mit und ohne Effekt: `docs/netz-erholt-vorlauf.png`. Jeder Übergang
     der Gruppe läuft jedes Mal anders (Zufalls-Seed: Tempo ±25 %, Länge des Hängers, Stufen, Slices, Anzahl
     Streifen/Bereiche). Kontaktbögen: `docs/neuaufbau-bloecke-neu.png`, `docs/erholung-uebergang.png`,
@@ -167,10 +167,10 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     zurück auf Live. Eingeschaltet kommen sie in zufälligen Abständen (Häufigkeit); zusätzlich löst der Blitz-Knopf
     bzw. das Kürzel sofort einen einzelnen Ausbruch aus, auch wenn der Effekt nicht an ist: **Framedrops** (⌃⌥⌘1),
     **Neuaufbau zeilenweise** (⌃⌥⌘2), **Neuaufbau in Blöcken** (⌃⌥⌘3), **Unscharf, dann schärfer** (⌃⌥⌘4),
-    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6), **Verbindung bricht ein** (⌃⌥⌘7, ab 1.6.12). Die
+    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6), **Kurzer Verbindungseinbruch** (⌃⌥⌘7, ab 1.6.12; bis 1.7.5 „Verbindung bricht ein“). Die
     Stärke bestimmt Heftigkeit und Länge eines Ausbruchs (0,6 s bei 0 % bis 2,5 s bei 100 %). ⌥⌘0 bricht laufende
     Ausbrüche sofort ab.
-  - **Verbindung bricht ein** (ab 1.6.12, ⌃⌥⌘7 löst aus): ein ganzer Einbruch wie im echten Call – 3–6 kurze
+  - **Kurzer Verbindungseinbruch** (ab 1.6.12, ⌃⌥⌘7 löst aus; bis 1.7.5 hieß der Ausbruch „Verbindung bricht ein“): ein ganzer Einbruch wie im echten Call – 3–6 kurze
     Framedrops (2–5 Bilder) in unregelmäßigem Rhythmus, kurz stockende Bildrate, ein langer Hänger (20–45 Bilder),
     dann kommt das Bild eine oder zwei Stufen kleiner (oft Slice für Slice) und fällt in harten Stufen weiter bis
     etwa 360p (Stärke 0 %) bzw. 144p (100 %), mit vereinzelten Hängern; es bleibt eine Weile schlecht
