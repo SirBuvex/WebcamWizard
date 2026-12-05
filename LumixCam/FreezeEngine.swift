@@ -18,7 +18,8 @@ final class FreezeClip: @unchecked Sendable { // immutable apart from the decode
     let width: Int
     let height: Int
     private let lock = NSLock()
-    private var cache: (index: Int, image: CGImage)?
+    /// Last decoded frames (two are needed while interpolating between neighbours).
+    private var cache: [(index: Int, image: CGImage)] = []
 
     init(id: UUID = UUID(), frames: [Data], fps: Double, width: Int, height: Int) {
         self.id = id
@@ -35,36 +36,126 @@ final class FreezeClip: @unchecked Sendable { // immutable apart from the decode
         fps = 30
         width = still.width
         height = still.height
-        cache = (0, still)
+        cache = [(0, still)]
     }
 
     var isLoop: Bool { frames.count > 1 }
     /// Length of one pass (forward), in seconds.
     var duration: Double { isLoop ? Double(frames.count) / fps : 0 }
 
-    /// Frame at `t` seconds after the start: forward, then backward (ping-pong), so the loop never jumps.
+    /// Frame at `t` seconds after the start: forward, then backward (ping-pong), so the loop never
+    /// jumps. (Plain playback without braking or hold; see `sample(at:playback:)`.)
     func index(at t: Double) -> Int {
+        sample(at: t, playback: LoopPlayback()).a
+    }
+
+    /// Where the loop is at `t` seconds after the start, for the chosen turnaround behaviour.
+    /// Braking maps time to a slower position near the ends (cosine speed ramps); positions
+    /// between two frames are returned as both neighbours plus a mix while it moves slowly
+    /// (else the nearest frame), so the slowdown does not stutter. Forward mode crossfades
+    /// the jump from the last frame back to the first.
+    func sample(at t: Double, playback: LoopPlayback) -> ClipSample {
         let n = frames.count
-        guard n > 1 else { return 0 }
-        let period = 2 * n - 2
-        let k = Int(max(t, 0) * fps) % period
-        return k < n ? k : period - k
+        guard n > 1 else { return ClipSample(a: 0, b: 0, mix: 0) }
+        let D = Double(n - 1) / fps
+        let R = min(max(playback.braking, 0), 1) * min(LoopPlayback.maxRamp, 0.45 * D)
+        let T = D + R
+        let H = max(playback.hold, 0)
+        let time = max(t, 0)
+
+        /// Position (s of source) and speed (0 … 1) after `x` s of a forward pass.
+        func pass(_ x: Double) -> (pos: Double, speed: Double) {
+            guard R > 0.001 else { return (min(max(x, 0), D), 1) }
+            func ramp(_ u: Double) -> Double { u / 2 - R / (2 * .pi) * sin(.pi * u / R) }
+            func rampSpeed(_ u: Double) -> Double { (1 - cos(.pi * u / R)) / 2 }
+            if x < R { return (ramp(max(x, 0)), rampSpeed(max(x, 0))) }
+            if x <= T - R { return (R / 2 + (x - R), 1) }
+            let u = max(T - x, 0)
+            return (D - ramp(u), rampSpeed(u))
+        }
+        func at(_ pos: Double, speed: Double) -> ClipSample {
+            let f = min(max(pos * fps, 0), Double(n - 1))
+            let i = Int(f.rounded(.down)), frac = f - Double(i)
+            let j = min(i + 1, n - 1)
+            if speed < 0.75, frac > 0.08, frac < 0.92, j != i { return ClipSample(a: i, b: j, mix: frac) }
+            let k = Int(f.rounded())
+            return ClipSample(a: k, b: k, mix: 0)
+        }
+
+        switch playback.mode {
+        case .pingPong:
+            let cycle = 2 * (T + H)
+            let x = time.truncatingRemainder(dividingBy: cycle)
+            if x < T { let p = pass(x); return at(p.pos, speed: p.speed) }
+            if x < T + H { return at(D, speed: 0) }
+            if x < 2 * T + H { let p = pass(x - T - H); return at(D - p.pos, speed: p.speed) }
+            return at(0, speed: 0)
+        case .forward:
+            let X = LoopPlayback.rewindFade
+            let cycle = T + H + X
+            let x = time.truncatingRemainder(dividingBy: cycle)
+            if x < T { let p = pass(x); return at(p.pos, speed: p.speed) }
+            if x < T + H { return at(D, speed: 0) }
+            let u = (x - T - H) / X
+            let m = u * u * (3 - 2 * u)
+            return ClipSample(a: n - 1, b: 0, mix: m < 0.02 ? 0 : (m > 0.98 ? 1 : m))
+        }
+    }
+
+    /// Decoded frame `i` (small cache; a failed decode returns the last good frame).
+    func frame(_ i: Int) -> CGImage? {
+        if let hit = lock.withLock({ cache.first { $0.index == i }?.image }) { return hit }
+        guard i < frames.count, let image = FrameRenderer.decode(frames[i]) else { return lock.withLock { cache.last?.image } }
+        lock.withLock {
+            cache.append((i, image))
+            if cache.count > 3 { cache.removeFirst(cache.count - 3) }
+        }
+        return image
     }
 
     func image(at t: Double) -> CGImage? {
-        let i = index(at: t)
-        if let c = lock.withLock({ cache }), c.index == i { return c.image }
-        guard i < frames.count, let image = FrameRenderer.decode(frames[i]) else { return lock.withLock { cache?.image } }
-        lock.withLock { cache = (i, image) }
-        return image
+        frame(index(at: t))
     }
 
     /// JPEG of a still (encoded on demand for webcam stills, which arrive as images).
     func stillJPEG() -> Data? {
         if let first = frames.first { return first }
-        guard let image = lock.withLock({ cache?.image }) else { return nil }
+        guard let image = lock.withLock({ cache.first?.image }) else { return nil }
         return JPEG.encode(image, quality: 0.92)
     }
+}
+
+/// How a loop freeze turns around at its ends.
+struct LoopPlayback: Equatable {
+    enum Mode: String, CaseIterable, Identifiable {
+        // Stored in the settings ("loopTurnMode"); keep the raw values.
+        case pingPong, forward
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .pingPong: "Hin und zurück"
+            case .forward: "Nur vorwärts"
+            }
+        }
+    }
+    var mode: Mode = .pingPong
+    /// Pause at each turning point, seconds.
+    var hold: Double = 0
+    /// 0: turns without slowing down (as before); 1: long, soft slowdown and start.
+    var braking: Double = 0
+
+    static let holdRange = 0.0 ... 2.0
+    /// Longest speed ramp at full braking (capped to 45 % of the loop length).
+    static let maxRamp = 0.9
+    /// Forward mode: the jump from the end back to the start is crossfaded over this time.
+    static let rewindFade = 0.3
+}
+
+/// Frame(s) to show for a loop position: `a`, or `a` blended towards `b` by `mix`.
+struct ClipSample: Equatable {
+    let a: Int
+    let b: Int
+    let mix: Double
 }
 
 enum JPEG {
@@ -227,11 +318,21 @@ final class OutputStage: @unchecked Sendable {
     private let queue = DispatchQueue(label: "webcamwizard.freeze.player", qos: .userInitiated)
     private let ciContext = CIContext(options: [.cacheIntermediates: false])
     private let transitions = FreezeTransitionRenderer()
+    private let effects: LiveEffectsProcessor
+    private var _loopPlayback = LoopPlayback()
+
+    /// Turnaround of loop freezes (applies at once, also to a loop that is running).
+    var loopPlayback: LoopPlayback {
+        get { lock.withLock { _loopPlayback } }
+        set { lock.withLock { _loopPlayback = newValue } }
+    }
 
     /// Output preview from the player (freeze and transitions). Called on the player queue.
     var onPreview: (@Sendable (PreviewFrame?) -> Void)?
 
-    init(renderer: FrameRenderer, previewRenderer: FrameRenderer, adjuster: ImageAdjuster, sink: VirtualCameraSink) {
+    init(renderer: FrameRenderer, previewRenderer: FrameRenderer, adjuster: ImageAdjuster, sink: VirtualCameraSink,
+         effects: LiveEffectsProcessor) {
+        self.effects = effects
         self.renderer = renderer
         self.previewRenderer = previewRenderer
         self.adjuster = adjuster
@@ -251,12 +352,14 @@ final class OutputStage: @unchecked Sendable {
         }
         let image = adjuster.apply(raw)
         guard liveOut else { return (image, nil) }
+        // Permanent effects only on what is sent (the "live" inset stays clean).
+        let sent = effects.apply(image)
         let output: PreviewFrame? = renderLock.withLock {
             // A switch to a freeze or a transition may have happened while adjusting: then the
             // player owns the output, and this stale live frame must not land after its first frame.
             guard showsLive else { return nil }
-            for buffer in renderer.render(image) { sink.send(buffer) }
-            return previewRenderer.renderPreview(image)
+            for buffer in renderer.render(sent) { sink.send(buffer) }
+            return previewRenderer.renderPreview(sent)
         }
         return (image, output)
     }
@@ -317,10 +420,24 @@ final class OutputStage: @unchecked Sendable {
         t.resume()
     }
 
-    private func image(of content: Content, now: Double, live: CGImage?) -> CGImage? {
+    private func image(of content: Content, now: Double, live: CGImage?, playback: LoopPlayback) -> CGImage? {
         switch content {
         case .live: return live
-        case .clip(let clip, let start): return clip.image(at: now - start)
+        case .clip(let clip, let start):
+            let s = clip.sample(at: now - start, playback: playback)
+            guard let a = clip.frame(s.a) else { return nil }
+            guard s.mix > 0, s.b != s.a, let b = clip.frame(s.b) else { return a }
+            if s.mix >= 1 { return b }
+            // In between two frames (slow motion near a turning point, or the rewind crossfade).
+            let rect = CGRect(x: 0, y: 0, width: a.width, height: a.height)
+            var bi = CIImage(cgImage: b)
+            if b.width != a.width || b.height != a.height {
+                bi = bi.transformed(by: CGAffineTransform(scaleX: rect.width / bi.extent.width, y: rect.height / bi.extent.height))
+            }
+            let mixed = CIImage(cgImage: a).applyingFilter("CIDissolveTransition", parameters: [
+                kCIInputTargetImageKey: bi, kCIInputTimeKey: s.mix,
+            ])
+            return ciContext.createCGImage(mixed, from: rect, format: .BGRA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? a
         }
     }
 
@@ -328,24 +445,24 @@ final class OutputStage: @unchecked Sendable {
     /// live is shown again (live frames drive the output then).
     private func tick() {
         let now = Self.now()
-        let (content, fade, live): (Content, Fade?, CGImage?) = lock.withLock {
+        let (content, fade, live, playback): (Content, Fade?, CGImage?, LoopPlayback) = lock.withLock {
             if let f = self.fade, now - f.start >= f.duration { self.fade = nil }
             if case .live = current, self.fade == nil {
                 timer?.cancel()
                 timer = nil
-                return (.live, nil, nil)
+                return (.live, nil, nil, _loopPlayback)
             }
-            return (current, self.fade, lastLive)
+            return (current, self.fade, lastLive, _loopPlayback)
         }
         if case .live = content, fade == nil { return }
-        var frame = image(of: content, now: now, live: live)
+        var frame = image(of: content, now: now, live: live, playback: playback)
         if let fade {
             let elapsed = max(now - fade.start, 0)
-            frame = blend(image(of: fade.from, now: now, live: live), frame, progress: min(elapsed / fade.duration, 1),
+            frame = blend(image(of: fade.from, now: now, live: live, playback: playback), frame, progress: min(elapsed / fade.duration, 1),
                           elapsed: elapsed, kind: fade.kind, seed: fade.seed)
         }
         guard let frame else { return }
-        let adjusted = adjuster.apply(frame)
+        let adjusted = effects.apply(adjuster.apply(frame))
         let output: PreviewFrame?? = renderLock.withLock {
             // Plain live took over meanwhile (only after a switch back without transition).
             if showsLive { return .none }

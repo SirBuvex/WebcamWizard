@@ -167,7 +167,7 @@ struct FreezeSection: View {
             ForEach(AppModel.FreezeMode.allCases) { Text($0.label).tag($0) }
         }
         .pickerStyle(.segmented)
-        .help("Standbild: das letzte Bild. Kurze Schleife: die letzten Sekunden laufen vorwärts und rückwärts (ohne Sprung). Für die Schleife puffert die App laufend die letzten Sekunden.")
+        .help("Standbild: das letzte Bild. Kurze Schleife: die letzten Sekunden laufen in einer Schleife (hin und zurück oder nur vorwärts, siehe unten). Für die Schleife puffert die App laufend die letzten Sekunden. Die Wendepunkt-Einstellungen gelten auch für Schleifen aus der Galerie.")
         if model.freezeMode == .loop {
             LabeledContent {
                 HStack {
@@ -179,34 +179,10 @@ struct FreezeSection: View {
             } label: {
                 Text("Länge der Schleife")
             }
+            LoopTurnControls(playback: $model.loopPlayback)
         }
-        Picker("Übergang", selection: $model.freezeTransition.kind) {
-            ForEach(FreezeTransitionKind.Category.allCases, id: \.self) { category in
-                let items = FreezeTransitionKind.allCases.filter { $0.category == category }
-                if category == .standard {
-                    ForEach(items) { Text($0.label).tag($0) }
-                } else {
-                    Section(category.rawValue) {
-                        ForEach(items) { Text($0.label).tag($0) }
-                    }
-                }
-            }
-        }
-        .help("Beim Senden eines gespeicherten Freeze und beim Zurück zu Live. Ein gerade aufgenommener Freeze wechselt immer sofort.")
-        Text(model.freezeTransition.kind.summary)
-            .font(.caption).foregroundStyle(.secondary)
-        if model.freezeTransition.kind != .cut {
-            LabeledContent {
-                HStack {
-                    Slider(value: $model.freezeTransition.duration, in: FreezeTransition.durationRange)
-                    Text(model.freezeTransition.duration.formatted(.number.precision(.fractionLength(1))) + " s")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        .frame(width: 44, alignment: .trailing)
-                }
-            } label: {
-                Text("Dauer")
-            }
-        }
+        FreezeTransitionPicker(title: "Übergang zurück zu Live", transition: $model.freezeTransition)
+            .help("Beim Zurück zu Live. Ein gerade aufgenommener Freeze wechselt immer sofort; für das Senden aus der Galerie gilt der Galerie-Übergang weiter unten.")
         Button {
             model.testFreezeTransition()
         } label: {
@@ -214,9 +190,11 @@ struct FreezeSection: View {
         }
         .disabled(model.freezeActive || model.freezeTesting)
         .help("Friert kurz das aktuelle Bild ein (ohne es in der Galerie zu speichern) und kehrt mit dem gewählten Übergang zu Live zurück – auch im Stream der virtuellen Kamera zu sehen.")
-        Text("Format, Passe-partout mit Übergängen, LUT und Bildregler gelten auch für einen Freeze und lassen sich währenddessen ändern.")
+        Text("Format, Passe-partout mit Übergängen, LUT, Bildregler und Effekte gelten auch für einen Freeze und lassen sich währenddessen ändern.")
             .font(.caption).foregroundStyle(.secondary)
 
+        FreezeTransitionPicker(title: "Übergang in Galerie-Freeze", transition: $model.galleryTransition)
+            .help("Gilt für die ganze Galerie: mit diesem Übergang wechselt der Stream zu einem Freeze, den du unten anklickst. Zum Ausprobieren einfach ein Bild der Galerie anklicken.")
         gallery
             .alert("Freeze umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Name", text: $newName)
@@ -246,7 +224,7 @@ struct FreezeSection: View {
                             Divider()
                             Button("Löschen …", role: .destructive) { deleting = item }
                         }
-                        .help("Klick: an die virtuelle Kamera senden (mit Übergang). Rechtsklick: umbenennen, löschen.")
+                        .help("Klick: an die virtuelle Kamera senden (mit dem Galerie-Übergang). Rechtsklick: umbenennen, löschen.")
                 }
             }
             .padding(.vertical, 4)
@@ -259,6 +237,76 @@ struct FreezeSection: View {
             Button("Im Finder zeigen") { library.revealInFinder() }
                 .buttonStyle(.borderless).font(.caption)
         }
+    }
+}
+
+/// Picker (grouped by category), description and duration of one freeze transition.
+struct FreezeTransitionPicker: View {
+    let title: String
+    @Binding var transition: FreezeTransition
+
+    var body: some View {
+        Picker(title, selection: $transition.kind) {
+            ForEach(FreezeTransitionKind.Category.allCases, id: \.self) { category in
+                let items = FreezeTransitionKind.allCases.filter { $0.category == category }
+                if category == .standard {
+                    ForEach(items) { Text($0.label).tag($0) }
+                } else {
+                    Section(category.rawValue) {
+                        ForEach(items) { Text($0.label).tag($0) }
+                    }
+                }
+            }
+        }
+        Text(transition.kind.summary)
+            .font(.caption).foregroundStyle(.secondary)
+        if transition.kind != .cut {
+            LabeledContent {
+                HStack {
+                    Slider(value: $transition.duration, in: FreezeTransition.durationRange)
+                    Text(transition.duration.formatted(.number.precision(.fractionLength(1))) + " s")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            } label: {
+                Text("Dauer")
+            }
+        }
+    }
+}
+
+/// Turning points of a loop freeze: ping-pong or forward only, hold and braking.
+struct LoopTurnControls: View {
+    @Binding var playback: LoopPlayback
+
+    var body: some View {
+        Picker("Wendepunkte", selection: $playback.mode) {
+            ForEach(LoopPlayback.Mode.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .help("Hin und zurück: vorwärts, dann rückwärts – nie ein Sprung. Nur vorwärts: am Ende kurz halten, dann von vorn; der Sprung zum Anfang wird in 0,3 s weich überblendet, damit er nicht wie ein Schnitt wirkt.")
+        LabeledContent {
+            HStack {
+                Slider(value: $playback.hold, in: LoopPlayback.holdRange, step: 0.1)
+                Text(playback.hold.formatted(.number.precision(.fractionLength(1))) + " s")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+            }
+        } label: {
+            Text("Halten")
+        }
+        .help("So lange steht das Bild an jedem Wendepunkt still.")
+        LabeledContent {
+            HStack {
+                Slider(value: $playback.braking, in: 0 ... 1)
+                Text(playback.braking == 0 ? "aus" : "\(Int((playback.braking * 100).rounded())) %")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+            }
+        } label: {
+            Text("Abbremsen")
+        }
+        .help("0 = wie bisher ohne Abbremsen. Höher: Die Schleife wird zu den Enden hin weich langsamer und läuft danach weich wieder an (bis 0,9 s, höchstens knapp die halbe Schleife). Zwischenbilder werden dabei überblendet.")
     }
 }
 

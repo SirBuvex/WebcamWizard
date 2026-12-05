@@ -369,7 +369,8 @@ final class AppModel: ObservableObject {
     @Published var loopSeconds = min(max(UserDefaults.standard.object(forKey: "freezeLoopSeconds") as? Double ?? 3, 1), LoopRecorder.maxSeconds) {
         didSet { UserDefaults.standard.set(loopSeconds, forKey: "freezeLoopSeconds"); configureRecorder() }
     }
-    /// Transition when sending a saved freeze and when going back to live (a fresh freeze cuts).
+    /// Transition when going back to live (a fresh freeze cuts). Keys kept from 1.6 (then also
+    /// used for gallery sends).
     @Published var freezeTransition = FreezeTransition(
         kind: FreezeTransitionKind(rawValue: UserDefaults.standard.string(forKey: "freezeTransitionKind") ?? "") ?? .crossfade,
         duration: min(max(UserDefaults.standard.object(forKey: "freezeTransitionDuration") as? Double ?? 0.8, FreezeTransition.durationRange.lowerBound),
@@ -377,6 +378,41 @@ final class AppModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(freezeTransition.kind.rawValue, forKey: "freezeTransitionKind")
             UserDefaults.standard.set(freezeTransition.duration, forKey: "freezeTransitionDuration")
+        }
+    }
+    /// Transition into a freeze sent from the gallery (one setting for the whole gallery). On the
+    /// first start with this setting it takes over the "back to live" transition.
+    @Published var galleryTransition = AppModel.storedGalleryTransition() {
+        didSet {
+            UserDefaults.standard.set(galleryTransition.kind.rawValue, forKey: "galleryTransitionKind")
+            UserDefaults.standard.set(galleryTransition.duration, forKey: "galleryTransitionDuration")
+        }
+    }
+
+    private static func storedGalleryTransition() -> FreezeTransition {
+        let d = UserDefaults.standard
+        if d.string(forKey: "galleryTransitionKind") == nil {
+            // First start with a separate gallery transition: copy the shared one.
+            d.set(d.string(forKey: "freezeTransitionKind") ?? FreezeTransitionKind.crossfade.rawValue, forKey: "galleryTransitionKind")
+            d.set(d.object(forKey: "freezeTransitionDuration") as? Double ?? 0.8, forKey: "galleryTransitionDuration")
+        }
+        return FreezeTransition(
+            kind: FreezeTransitionKind(rawValue: d.string(forKey: "galleryTransitionKind") ?? "") ?? .crossfade,
+            duration: min(max(d.object(forKey: "galleryTransitionDuration") as? Double ?? 0.8, FreezeTransition.durationRange.lowerBound),
+                          FreezeTransition.durationRange.upperBound))
+    }
+
+    /// How a loop freeze turns around (ping-pong or forward only, hold, braking).
+    @Published var loopPlayback = LoopPlayback(
+        mode: LoopPlayback.Mode(rawValue: UserDefaults.standard.string(forKey: "loopTurnMode") ?? "") ?? .pingPong,
+        hold: min(max(UserDefaults.standard.object(forKey: "loopTurnHold") as? Double ?? 0, LoopPlayback.holdRange.lowerBound),
+                  LoopPlayback.holdRange.upperBound),
+        braking: min(max(UserDefaults.standard.object(forKey: "loopTurnBraking") as? Double ?? 0, 0), 1)) {
+        didSet {
+            UserDefaults.standard.set(loopPlayback.mode.rawValue, forKey: "loopTurnMode")
+            UserDefaults.standard.set(loopPlayback.hold, forKey: "loopTurnHold")
+            UserDefaults.standard.set(loopPlayback.braking, forKey: "loopTurnBraking")
+            stage.loopPlayback = loopPlayback
         }
     }
 
@@ -462,7 +498,8 @@ final class AppModel: ObservableObject {
     private static func now() -> Double { ProcessInfo.processInfo.systemUptime }
     private let sink = VirtualCameraSink()
     /// Live/freeze switch, transitions, adjustments and rendering for every source.
-    private lazy var stage = OutputStage(renderer: renderer, previewRenderer: previewRenderer, adjuster: adjuster, sink: sink)
+    private lazy var stage = OutputStage(renderer: renderer, previewRenderer: previewRenderer, adjuster: adjuster, sink: sink,
+                                         effects: LiveEffectsController.shared.processor)
     /// Ring buffer of the last seconds (only while the loop freeze is chosen).
     private let recorder = LoopRecorder()
     let webcam = WebcamController()
@@ -1326,6 +1363,7 @@ extension AppModel {
     func setUpSourcesAndFreeze() {
         configureRecorder()
         let stage = self.stage, recorder = self.recorder
+        stage.loopPlayback = loopPlayback
         stage.onPreview = { [weak self] frame in
             Task { @MainActor in
                 guard let self, self.freezeActive || frame != nil else { return }
@@ -1468,7 +1506,7 @@ extension AppModel {
         }
     }
 
-    /// Sends a saved freeze from the gallery (with the chosen transition).
+    /// Sends a saved freeze from the gallery (with the gallery transition).
     func sendFreeze(_ item: FreezeItem) {
         Task {
             guard let clip = await freezes.loadClip(item) else {
@@ -1477,7 +1515,7 @@ extension AppModel {
             }
             endFreezeTest()
             stopTransitionDemo()
-            stage.show(clip, transition: freezeTransition)
+            stage.show(clip, transition: galleryTransition)
             freezeActive = true
             activeFreezeID = item.id
             activeFreezeIsLoop = clip.isLoop
