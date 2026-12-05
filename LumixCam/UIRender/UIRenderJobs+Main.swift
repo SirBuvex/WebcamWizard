@@ -45,6 +45,13 @@ extension UIRenderJob {
                         scenario: PreviewScenario(freeze: .still, effects: [.vhs]),
                         appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
 
+            // The fixed live header of the sidebar with passe-partout off and on: the switch must
+            // stay at the same place although the format menu's title gets longer.
+            UIRenderJob("main-sidebar-header-passepartout-aus", size: CGSize(width: 380, height: 260),
+                        scenario: PreviewScenario(passepartout: false)) { _ in AnyView(SidebarLiveHeader()) },
+            UIRenderJob("main-sidebar-header-passepartout-an", size: CGSize(width: 380, height: 260),
+                        scenario: PreviewScenario(passepartout: true)) { _ in AnyView(SidebarLiveHeader()) },
+
             // The sidebar per tab as one long column (the real one scrolls below the live header).
             UIRenderJob("main-sidebar-kamera-lumix", size: column, scenario: .lumixLive) { _ in
                 AnyView(Sidebar(fixedTab: .camera))
