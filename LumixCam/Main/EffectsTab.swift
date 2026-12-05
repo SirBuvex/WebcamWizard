@@ -115,9 +115,16 @@ private struct BurstSettingRow: View {
 
     var body: some View {
         let setting = effects.binding(kind)
+        let permanent = kind == .connBreakdown && setting.wrappedValue.permanent
         DisclosureGroup(isExpanded: $expanded) {
+            if kind == .connBreakdown {
+                Toggle("Dauerhaft", isOn: setting.permanent)
+                    .help("Nach dem Einbruch bleibt die Verbindung instabil schlecht (Qualität pumpt, Drops, Hänger, mal eine Stufe tiefer, mal eine höher), bis du sie mit \(kind.triggerLabel) oder dem Schalter beendest – anders als „Schlechte Auflösung“ (\(LiveEffectKind.lowResolution.shortcutLabel)), die ruhig heruntergeregelt bleibt.")
+            }
             EffectPercentSlider(title: "Stärke", value: setting.strength)
-                .help("Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
+                .help(kind == .connBreakdown
+                    ? "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang die Hänger sind und wie lange es schlecht bleibt."
+                    : "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
             EffectPercentSlider(title: "Häufigkeit", value: setting.frequency)
                 .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
         } label: {
@@ -125,15 +132,17 @@ private struct BurstSettingRow: View {
                 Toggle(isOn: setting.enabled) {
                     Label(kind.displayLabel, systemImage: kind.systemImage).lineLimit(1)
                 }
-                .help("\(kind.summary) Eingeschaltet: Ausbrüche in zufälligen Abständen.")
+                .help(permanent ? "\(kind.summary) Eingeschaltet: bricht ein und bleibt instabil, bis du ausschaltest; dann erholt sie sich in Stufen."
+                                : "\(kind.summary) Eingeschaltet: Ausbrüche in zufälligen Abständen.")
                 Spacer(minLength: 4)
                 Button {
                     effects.trigger(kind)
                 } label: {
-                    Image(systemName: effects.firing.contains(kind) ? "bolt.fill" : "bolt")
+                    Image(systemName: effects.firing.contains(kind) || (permanent && setting.wrappedValue.enabled) ? "bolt.fill" : "bolt")
                 }
                 .buttonStyle(.borderless)
-                .help("Jetzt einmal auslösen" + (kind.triggerLabel.isEmpty ? "" : " – \(kind.triggerLabel)"))
+                .help((permanent ? "Dauerhaften Einbruch starten bzw. beenden" : "Jetzt einmal auslösen")
+                      + (kind.triggerLabel.isEmpty ? "" : " – \(kind.triggerLabel)"))
                 .accessibilityLabel("\(kind.displayLabel) jetzt auslösen")
                 Text(kind.triggerLabel).font(.caption.monospaced()).foregroundStyle(.secondary)
             }
