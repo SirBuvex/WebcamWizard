@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// Toolbar of the main window: source, format, passe-partout, Freeze/Live, effects, exposure and
-/// the send status. No keyboard shortcuts here (they live in the menus); the tooltips name them.
+/// Toolbar of the main window: source, format, passe-partout, Freeze/Live, effects and exposure.
+/// The send status in the middle comes from `sendStatusToolbarItem()`. No keyboard shortcuts here
+/// (they live in the menus); the tooltips name them.
 struct MainToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             SourceMenu()
-        }
-        ToolbarItem(placement: .principal) {
-            SendStatusPill()
         }
         ToolbarItemGroup(placement: .primaryAction) {
             FormatMenu()
@@ -17,6 +15,33 @@ struct MainToolbar: ToolbarContent {
             EffectsToolbarMenu()
             ExposureToolbarButton()
         }
+    }
+}
+
+/// The send status as the toolbar's middle item. It is a display, not a control: from macOS 26 on
+/// the toolbar would put every item on a shared Liquid Glass background, which turns the pill
+/// into a second, button-like capsule around it – so that background is switched off there.
+/// macOS 14/15 draw no such background. Separate from `MainToolbar`, because the availability
+/// check works in a view modifier from macOS 14.0 on (the toolbar builder needs 14.5).
+private struct SendStatusToolbarItem: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.toolbar {
+                ToolbarItem(placement: .principal) { SendStatusPill() }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            content.toolbar {
+                ToolbarItem(placement: .principal) { SendStatusPill() }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Adds the send status pill in the middle of the window toolbar (see `SendStatusToolbarItem`).
+    func sendStatusToolbarItem() -> some View {
+        modifier(SendStatusToolbarItem())
     }
 }
 

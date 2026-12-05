@@ -34,6 +34,16 @@ extension UIRenderJob {
             },
             UIRenderJob("main-toolbar", size: CGSize(width: 1100, height: 52), scenario: .lumixFreeze,
                         appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
+            // The toolbar per send status (LIVE, FREEZE, each without and with one effect).
+            UIRenderJob("main-toolbar-live", size: CGSize(width: 1100, height: 52), scenario: PreviewScenario(),
+                        appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
+            UIRenderJob("main-toolbar-freeze", size: CGSize(width: 1100, height: 52), scenario: PreviewScenario(freeze: .still),
+                        appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
+            UIRenderJob("main-toolbar-live-effekt", size: CGSize(width: 1100, height: 52), scenario: PreviewScenario(effects: [.vhs]),
+                        appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
+            UIRenderJob("main-toolbar-freeze-effekt", size: CGSize(width: 1100, height: 52),
+                        scenario: PreviewScenario(freeze: .still, effects: [.vhs]),
+                        appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
 
             // The sidebar per tab as one long column (the real one scrolls below the live header).
             UIRenderJob("main-sidebar-kamera-lumix", size: column, scenario: .lumixLive) { _ in
