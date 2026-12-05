@@ -9,11 +9,14 @@
 /* Begin PBXBuildFile section */
 		02CD6F91A2ACB40E78D8A1C5 /* LumixPTP in Frameworks */ = {isa = PBXBuildFile; productRef = 0472B876E4B0F52BD2ED8EC7 /* LumixPTP */; };
 		0AAA77709DA069961F5AD304 /* SourceFreezeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AD267013A37F256DBAAA999 /* SourceFreezeViews.swift */; };
+		0B7393905018C4840CDDBB09 /* UIRenderJobs+HUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED54073EE724CA763AFE40A6 /* UIRenderJobs+HUD.swift */; };
+		0E5686110685828396F90B81 /* UIRenderJobs+Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29336FE622A5033881A7AC1E /* UIRenderJobs+Settings.swift */; };
 		15D117124632F0A7D39AC1A3 /* FrameRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6AE7A5622069B539A8BDF58 /* FrameRenderer.swift */; };
 		174778D9795850672AA4B175 /* LumixCameraExtension.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = 07962188523FAD58D486F6DA /* LumixCameraExtension.systemextension */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2519A25D9E55D7A65E6C8CCD /* LumixCamShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B8D5580B3B6454834F06C5 /* LumixCamShared.swift */; };
 		2BD0335BE415BA9FEFBFD7BE /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152A68B9BFD2CB9F7F9D1045 /* main.swift */; };
 		32F6BCA675948BD13E32078D /* PlaceholderIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = 84E75BE4BA482BF06D70384A /* PlaceholderIcon.png */; };
+		35BA39D272B622B38DE61EC5 /* UIRenderJobs+Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40940CD66D83E6B311C646B4 /* UIRenderJobs+Main.swift */; };
 		4CCECF9FF6D9AC25EBF818C2 /* AppearanceSetting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F16A52F9060E09EF51E8AA6 /* AppearanceSetting.swift */; };
 		4D6E8458140F5784628119E2 /* FreezeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB394B3DCF7A5B665F0A87B /* FreezeLibrary.swift */; };
 		515748AB43F73FD443D9AA9B /* VirtualCameraSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96434227828F94D4F67E1A16 /* VirtualCameraSink.swift */; };
@@ -29,6 +32,7 @@
 		C1A1E0455D897C4A55C33E98 /* LUTLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4458CA701F88914137C0F50 /* LUTLibrary.swift */; };
 		C5E447FB1DDCFBA036A48155 /* LiveEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 953C422D0AB6A6221DFBD676 /* LiveEffects.swift */; };
 		CCEC7A7D8CCD55EAA99F00F1 /* LumixCamApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA4368E01233F4ACF104720 /* LumixCamApp.swift */; };
+		CE2209CA6597BAB0D6D98736 /* PreviewScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A6242A026DFDD238AC0F2F4 /* PreviewScenario.swift */; };
 		CF1FEB9B5B46466D3119769B /* WebcamWizard.icon in Resources */ = {isa = PBXBuildFile; fileRef = F64A693DD517A1D53C9AE7B4 /* WebcamWizard.icon */; };
 		CF8C13C82D26E574BF0A250F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0A24B7F96CA23D358CCF77 /* ContentView.swift */; };
 		D3F2C4875CB61544A78D7202 /* AlignmentRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE6DCF527376D807D5C99ED /* AlignmentRenderer.swift */; };
@@ -38,6 +42,7 @@
 		F4A86BCE4083561ECD1152C8 /* GlassTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4041FBA42159043F9C89AC4 /* GlassTuning.swift */; };
 		F702587D8EAD059AF610585F /* WebcamSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DA14323D6FEDB2B4CB31B0 /* WebcamSource.swift */; };
 		F768BFE2B3772D829AB23FA1 /* ExtensionProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F525A216E6E6EC02345BB3E7 /* ExtensionProvider.swift */; };
+		FA5E60D949DBFB501FD0571F /* UIRenderHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA8DF0522846F4AFE23DEEAE /* UIRenderHarness.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,15 +78,18 @@
 		19DA14323D6FEDB2B4CB31B0 /* WebcamSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebcamSource.swift; sourceTree = "<group>"; };
 		1E70BFB691E8F316154D3AF1 /* LumixCam.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LumixCam.entitlements; sourceTree = "<group>"; };
 		1EE6DCF527376D807D5C99ED /* AlignmentRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlignmentRenderer.swift; sourceTree = "<group>"; };
+		29336FE622A5033881A7AC1E /* UIRenderJobs+Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIRenderJobs+Settings.swift"; sourceTree = "<group>"; };
 		2B8DE6BBAEBC4B9A16A94E83 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		301D53533371BC76DB1FD982 /* MatteTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatteTransitions.swift; sourceTree = "<group>"; };
 		32F7703F96BDD014A4561D88 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTBrowser.swift; sourceTree = "<group>"; };
 		3ECC5C1E5B82BB9D94A1539E /* ExposureWheels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureWheels.swift; sourceTree = "<group>"; };
+		40940CD66D83E6B311C646B4 /* UIRenderJobs+Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIRenderJobs+Main.swift"; sourceTree = "<group>"; };
 		4887B7489D85B5E3CC65D4E5 /* FreezeEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreezeEngine.swift; sourceTree = "<group>"; };
 		4A2FF10E4B90CD5C800D8B51 /* FreezeTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreezeTransitions.swift; sourceTree = "<group>"; };
 		4E0A24B7F96CA23D358CCF77 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		5B37E3C86C8269B892F4D927 /* ImageAdjuster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageAdjuster.swift; sourceTree = "<group>"; };
+		6A6242A026DFDD238AC0F2F4 /* PreviewScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewScenario.swift; sourceTree = "<group>"; };
 		73CD20BDF8418BBA7CBCB945 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		84E75BE4BA482BF06D70384A /* PlaceholderIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = PlaceholderIcon.png; sourceTree = "<group>"; };
 		8B1372C09043A364ACB07577 /* LumixCam.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LumixCam.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -96,7 +104,9 @@
 		D4458CA701F88914137C0F50 /* LUTLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTLibrary.swift; sourceTree = "<group>"; };
 		DAFFBC92E1523D926C5014D3 /* PreviewLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewLayout.swift; sourceTree = "<group>"; };
 		E886772185A4032DD611AB5E /* LumixPTP */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LumixPTP; path = Packages/LumixPTP; sourceTree = SOURCE_ROOT; };
+		EA8DF0522846F4AFE23DEEAE /* UIRenderHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIRenderHarness.swift; sourceTree = "<group>"; };
 		ECB394B3DCF7A5B665F0A87B /* FreezeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreezeLibrary.swift; sourceTree = "<group>"; };
+		ED54073EE724CA763AFE40A6 /* UIRenderJobs+HUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIRenderJobs+HUD.swift"; sourceTree = "<group>"; };
 		F525A216E6E6EC02345BB3E7 /* ExtensionProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionProvider.swift; sourceTree = "<group>"; };
 		F64A693DD517A1D53C9AE7B4 /* WebcamWizard.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = WebcamWizard.icon; sourceTree = "<group>"; };
 		F6AE7A5622069B539A8BDF58 /* FrameRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRenderer.swift; sourceTree = "<group>"; };
@@ -149,6 +159,7 @@
 				9AD267013A37F256DBAAA999 /* SourceFreezeViews.swift */,
 				96434227828F94D4F67E1A16 /* VirtualCameraSink.swift */,
 				19DA14323D6FEDB2B4CB31B0 /* WebcamSource.swift */,
+				D74D7E1647F6B82897F2F0C7 /* UIRender */,
 			);
 			path = LumixCam;
 			sourceTree = "<group>";
@@ -201,6 +212,18 @@
 				F64A693DD517A1D53C9AE7B4 /* WebcamWizard.icon */,
 			);
 			path = Icon;
+			sourceTree = "<group>";
+		};
+		D74D7E1647F6B82897F2F0C7 /* UIRender */ = {
+			isa = PBXGroup;
+			children = (
+				6A6242A026DFDD238AC0F2F4 /* PreviewScenario.swift */,
+				EA8DF0522846F4AFE23DEEAE /* UIRenderHarness.swift */,
+				ED54073EE724CA763AFE40A6 /* UIRenderJobs+HUD.swift */,
+				40940CD66D83E6B311C646B4 /* UIRenderJobs+Main.swift */,
+				29336FE622A5033881A7AC1E /* UIRenderJobs+Settings.swift */,
+			);
+			path = UIRender;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -343,7 +366,12 @@
 				2519A25D9E55D7A65E6C8CCD /* LumixCamShared.swift in Sources */,
 				EFD1C6B433140F6794ED52F2 /* MatteTransitions.swift in Sources */,
 				51BB7DA8C7860C7100E6A4C4 /* PreviewLayout.swift in Sources */,
+				CE2209CA6597BAB0D6D98736 /* PreviewScenario.swift in Sources */,
 				0AAA77709DA069961F5AD304 /* SourceFreezeViews.swift in Sources */,
+				FA5E60D949DBFB501FD0571F /* UIRenderHarness.swift in Sources */,
+				0B7393905018C4840CDDBB09 /* UIRenderJobs+HUD.swift in Sources */,
+				35BA39D272B622B38DE61EC5 /* UIRenderJobs+Main.swift in Sources */,
+				0E5686110685828396F90B81 /* UIRenderJobs+Settings.swift in Sources */,
 				515748AB43F73FD443D9AA9B /* VirtualCameraSink.swift in Sources */,
 				F702587D8EAD059AF610585F /* WebcamSource.swift in Sources */,
 			);
