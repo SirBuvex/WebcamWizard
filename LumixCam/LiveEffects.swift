@@ -15,6 +15,8 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
     case lowResolution
     /// Bursts built from the "Schlechte Verbindung" transitions (hang, artefacts, back to live).
     case connFrameDrops, connRowRebuild, connBlockRebuild, connBlurSharpen, connDatamosh, connFrozenRegions
+    /// Burst "Verbindung bricht ein": drops, long hang, rungs down, a while down, recovery.
+    case connBreakdown
     var id: String { rawValue }
 
     enum Group { case classic, connection }
@@ -28,7 +30,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
 
     static let classic = allCases.filter { $0.group == .classic }
     /// The burst effects of the group "Schlechte Verbindung" (with "Jetzt auslösen").
-    static let connectionBursts = allCases.filter { $0.transition != nil }
+    static let connectionBursts = allCases.filter { $0.transition != nil || $0 == .connBreakdown }
 
     /// Transition whose renderer draws one burst.
     var transition: FreezeTransitionKind? {
@@ -50,6 +52,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .vhs: "VHS / Rauschen"
         case .freezeFake: "Einfrieren-Fake"
         case .lowResolution: "Schlechte Auflösung"
+        case .connBreakdown: "Verbindung bricht ein"
         default: transition?.label ?? rawValue
         }
     }
@@ -67,6 +70,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connBlurSharpen: "camera.filters"
         case .connDatamosh: "paintbrush.pointed"
         case .connFrozenRegions: "rectangle.dashed"
+        case .connBreakdown: "chart.line.downtrend.xyaxis"
         }
     }
 
@@ -76,10 +80,11 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "Ab und zu kurze digitale Störungen: versetzte Zeilen, verschobene Farbkanäle, Körnung."
         case .vhs: "Dauernd wie ein altes Videoband: blasse, verschmierte Farben, Rauschen, Zeilen; ab und zu Spurlage-Störungen."
         case .freezeFake: "Das Bild bleibt ab und zu kurz hängen, als wäre die Verbindung weg, und läuft dann weiter."
-        case .lowResolution: "Dauernd so, als hätte der Call die Auflösung heruntergeregelt: weich, matschig, leichte Kompressionsblöcke, weniger Farbe, bei viel Stärke stockender. Schwankend: wechselt in Stufen wie eine adaptive Bitrate."
+        case .lowResolution: "Dauernd so, als hätte der Call die Auflösung heruntergeregelt: echte JPEG-Kompression auf dem verkleinerten Bild (Blöcke, Ringe an Kanten, Farbbluten, Stufen in Verläufen), ab und zu ein kurzer Hänger, bei viel Stärke stockender. Beim Einschalten bricht die Verbindung erst ein, beim Ausschalten erholt sie sich in Stufen. Schwankend: wechselt in Stufen wie eine adaptive Bitrate."
         case .connFrameDrops: "Das Bild hängt kurz, dann läuft es stockend weiter (fehlende und doppelte Bilder), bis es sich fängt."
         case .connRowRebuild: "Das Bild hängt, dann baut sich das aktuelle ruckweise von oben nach unten neu auf."
-        case .connBlockRebuild: "Das Bild hängt, dann springen Makroblöcke in zufälliger Reihenfolge aufs aktuelle Bild, einige kurz mit falscher Farbe."
+        case .connBlockRebuild: "Das Bild hängt, dann kommt das aktuelle Bild Slice für Slice zurück (Makroblock-Zeilen, einzelne verspätet), erst komprimiert, dann scharf."
+        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders."
         case .connBlurSharpen: "Das Bild hängt, dann kommt es grob und matschig zurück und wird in wenigen Stufen wieder scharf."
         case .connDatamosh: "Das Bild hängt, dann verschmiert die Bewegung die Pixel des hängenden Bilds, bis ein sauberes Bild alles ersetzt."
         case .connFrozenRegions: "Das Bild hängt, dann läuft es weiter – nur einige Rechtecke bleiben noch stehen und lösen sich nacheinander."
@@ -100,7 +105,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
 
     var shortcutLabel: String { shortcutKey.map { "⌥⌘\($0)" } ?? "" }
 
-    /// Shortcut "Jetzt auslösen" of a burst: ⌃⌥⌘1 … ⌃⌥⌘6.
+    /// Shortcut "Jetzt auslösen" of a burst: ⌃⌥⌘1 … ⌃⌥⌘7 ("Verbindung bricht ein" is the 7th).
     var triggerKey: Character? {
         Self.connectionBursts.firstIndex(of: self).map { Character(String($0 + 1)) }
     }
@@ -168,6 +173,15 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var lowResRung: Int?
     private var lowResNextAt = 0.0
     private var lowResHold: (slot: Int, image: CGImage)?
+    /// "Verbindung bricht ein" while a burst runs.
+    private var streams: [LiveEffectKind: CallStream] = [:]
+    /// "Schlechte Auflösung" switched on last frame; the breakdown after switching on (intro) or the
+    /// recovery after switching off; the height sent last; single drops and quality dips.
+    private var lowResWasOn = false
+    private var lowResRamp: (stream: CallStream, start: Double, intro: Bool)?
+    private var lowResLastHeight = CallCodec.full
+    private var lowResNextDrop = 0.0, lowResDropUntil = 0.0
+    private var lowResNextPump = 0.0, lowResPumpUntil = 0.0
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
@@ -191,11 +205,12 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     @discardableResult
     func trigger(_ kind: LiveEffectKind) -> Double {
         lock.withLock {
-            guard kind.transition != nil else { return 0 }
+            guard LiveEffectKind.connectionBursts.contains(kind) else { return 0 }
             if let e = states[kind]?.event { return e.duration }
             let strength = _settings[kind]?.strength ?? 0.5
-            let e = Event(start: 0, duration: Self.burstDuration(kind, strength: strength, random: Double.random(in: 0 ... 1)),
-                          seed: UInt64.random(in: .min ... .max), strength: strength, triggered: true)
+            let seed = UInt64.random(in: .min ... .max)
+            let e = Event(start: 0, duration: Self.eventDuration(kind, strength: strength, seed: seed),
+                          seed: seed, strength: strength, triggered: true)
             pending[kind] = e
             return e.duration
         }
@@ -207,6 +222,10 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             states = [:]
             pending = [:]
             renderers = [:]
+            streams = [:]
+            lowResWasOn = false
+            lowResRamp = nil
+            lowResLastHeight = CallCodec.full
             held = nil
             stutterHold = nil
             lowResRung = nil
@@ -217,6 +236,23 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     /// Mean pause between two bursts for a frequency 0 … 1: 25 s … 1.5 s (geometric).
     static func meanInterval(_ frequency: Double) -> Double {
         25 * pow(1.5 / 25, min(max(frequency, 0), 1))
+    }
+
+    /// Length of a burst with this seed ("Verbindung bricht ein": its whole timeline).
+    static func eventDuration(_ kind: LiveEffectKind, strength: Double, seed: UInt64) -> Double {
+        if kind == .connBreakdown { return breakdownScript(seed: seed, strength: strength).duration }
+        var rng = SplitMix64(seed: seed ^ 0xD0_7A71_0000_0001)
+        return burstDuration(kind, strength: strength, random: rng.unit())
+    }
+
+    /// Lowest rung of "Verbindung bricht ein": about 360 lines (0 %) … 144 lines (100 %).
+    static func breakdownTarget(strength s: Double) -> Double {
+        let h = 360 * pow(0.4, min(max(s, 0), 1))
+        return CallCodec.ladder.min { abs($0 - h) < abs($1 - h) } ?? 240
+    }
+
+    static func breakdownScript(seed: UInt64, strength s: Double) -> CallScript {
+        .breakdown(seed: seed, strength: s, to: breakdownTarget(strength: s), episode: true)
     }
 
     /// Bursts of "Schlechte Verbindung": 0.6 s (subtle) … 2.5 s (strong) ±15 %. The length comes
@@ -248,6 +284,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
                 state?.event = nil
                 state?.nextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.4 ... 1.6)
                 renderers[kind] = nil
+                streams[kind] = nil
             }
             if var e = pending.removeValue(forKey: kind), state?.event == nil {
                 e = Event(start: now, duration: e.duration, seed: e.seed, strength: e.strength, triggered: true)
@@ -262,14 +299,16 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
                 } else {
                     states[kind] = nil
                     renderers[kind] = nil
+                    streams[kind] = nil
                 }
                 continue
             }
             // Freshly switched on: the first burst comes soon, so you see that it works.
             var st = state ?? State(nextAt: now + 0.4 + 0.6 * Double.random(in: 0 ... 1), event: nil)
             if st.event == nil, now >= st.nextAt {
-                st.event = Event(start: now, duration: Self.burstDuration(kind, strength: s.strength, random: Double.random(in: 0 ... 1)),
-                                 seed: UInt64.random(in: .min ... .max), strength: s.strength)
+                let seed = UInt64.random(in: .min ... .max)
+                st.event = Event(start: now, duration: Self.eventDuration(kind, strength: s.strength, seed: seed),
+                                 seed: seed, strength: s.strength)
             }
             states[kind] = st
             if let e = st.event { active[kind] = (e, s) }
@@ -285,8 +324,35 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
 
         let vhsOn = settings[.vhs]?.enabled == true
         let lowRes = settings[.lowResolution].flatMap { $0.enabled ? $0 : nil }
-        if lowRes == nil { lowResRung = nil; lowResHold = nil }
-        guard vhsOn || lowRes != nil || !active.isEmpty else {
+        // Switched on: the connection breaks down to the chosen resolution first. Switched off:
+        // it recovers in rungs (⌥⌘0 "Alle aus" cancels everything and is clean at once).
+        if (lowRes != nil) != lowResWasOn {
+            lowResWasOn = lowRes != nil
+            let seed = UInt64.random(in: .min ... .max)
+            if let lowRes {
+                let target = lowResHeight(lowRes, now: now)
+                lowResRamp = (CallStream(script: .breakdown(seed: seed, strength: lowRes.strength, to: target, episode: false)), now, true)
+            } else if lowResLastHeight < CallCodec.full {
+                let strength = settings[.lowResolution]?.strength ?? 0.5
+                lowResRamp = (CallStream(script: .recovery(seed: seed, strength: strength, from: lowResLastHeight, hang: 0, rebuild: 0)), now, false)
+            } else {
+                lowResRamp = nil
+            }
+        }
+        if let ramp = lowResRamp, now - ramp.start >= ramp.stream.duration {
+            lowResRamp = nil
+            lowResRung = nil
+            lowResNextDrop = 0
+            lowResNextPump = 0
+        }
+        if lowRes == nil, lowResRamp == nil {
+            lowResRung = nil
+            lowResHold = nil
+            lowResLastHeight = CallCodec.full
+            lowResNextDrop = 0
+            lowResNextPump = 0
+        }
+        guard vhsOn || lowRes != nil || lowResRamp != nil || !active.isEmpty else {
             stutterHold = nil
             remember(image, now: now, owned: false)
             return image
@@ -294,7 +360,15 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
 
         // Reduced frame rate of "Schlechte Auflösung": repeat the last sent picture.
         var lowResSlot: Int?
-        if let lowRes {
+        if let lowRes, lowResRamp == nil {
+            // Now and then a single drop of 2–3 frames (every 3–6 s, more often when strong).
+            if now >= lowResNextDrop {
+                if lowResNextDrop > 0 { lowResDropUntil = now + Double(Int.random(in: 2 ... 3)) / 30 }
+                lowResNextDrop = now + Double.random(in: 3 ... 6) * (1.4 - 0.6 * lowRes.strength)
+            }
+            if now < lowResDropUntil, let prev = previous?.image, prev.width == image.width, prev.height == image.height {
+                return prev
+            }
             let fps = Self.lowResFrameRate(strength: lowRes.strength)
             if fps < 30 {
                 let slot = Int(now * fps)
@@ -308,6 +382,11 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         var img = CIImage(cgImage: image)
         // "Schlechte Verbindung" bursts: hang on the picture of the start, then the transition's
         // artefacts back to the running picture.
+        if let (e, _) = active[.connBreakdown] {
+            let stream = streams[.connBreakdown] ?? CallStream(script: Self.breakdownScript(seed: e.seed, strength: e.strength))
+            streams[.connBreakdown] = stream
+            img = stream.frame(img, rect, t: max(now - e.start, 0))
+        }
         for kind in LiveEffectKind.connectionBursts {
             guard let (e, _) = active[kind], let transition = kind.transition else { continue }
             var event = e
@@ -328,8 +407,20 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
                                   progress: elapsed / event.duration, elapsed: elapsed, seed: event.seed,
                                   duration: event.duration, strength: event.strength)
         }
-        if let lowRes {
-            img = Self.lowResolution(img, rect, height: lowResHeight(lowRes, now: now), strength: lowRes.strength)
+        if let ramp = lowResRamp {
+            img = ramp.stream.frame(img, rect, t: max(now - ramp.start, 0))
+            lowResLastHeight = ramp.stream.lastHeight
+        } else if let lowRes {
+            let h = lowResHeight(lowRes, now: now)
+            // Quality flickers a little per frame and dips for 5–10 frames every 1–3 s.
+            if now >= lowResNextPump {
+                if lowResNextPump > 0 { lowResPumpUntil = now + Double(Int.random(in: 5 ... 10)) / 30 }
+                lowResNextPump = now + Double.random(in: 1 ... 3)
+            }
+            let q = CallCodec.quality(height: h) - 0.02 * lowRes.strength + Double.random(in: -0.04 ... 0.04)
+                - (now < lowResPumpUntil ? 0.08 : 0)
+            img = Self.lowResolution(img, rect, height: h, strength: lowRes.strength, quality: min(max(q, 0.05), 0.9))
+            lowResLastHeight = h
         }
         if vhsOn, let s = settings[.vhs] {
             var burst = 0.0
@@ -370,7 +461,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     // MARK: Low resolution
 
     /// Resolution ladder of a video call (picture height in lines).
-    static let lowResLadder: [Double] = [1080, 720, 540, 432, 360, 288, 240, 180, 144, 108]
+    static let lowResLadder = CallCodec.ladder
 
     /// Height the strength stands for: 720 lines (0 %) … 144 lines (100 %), geometric.
     static func lowResTargetHeight(strength s: Double) -> Double {
@@ -408,30 +499,10 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         return ladder[rung]
     }
 
-    /// Sent as if the call had turned the resolution down to `height` lines: Lanczos down, a
-    /// little compression (8×8 blocks mixed in weakly, fewer tones, less colour), soft bilinear
-    /// up-scaling with a light blur on top (mushy, not pixelated).
-    static func lowResolution(_ img: CIImage, _ r: CGRect, height: Double, strength s: Double) -> CIImage {
-        let f = min(height / r.height, 1)
-        var small = img
-        if f < 0.98 {
-            small = img.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: f, kCIInputAspectRatioKey: 1])
-        }
-        let e = small.extent
-        small = small.applyingFilter("CIColorControls", parameters: [
-            kCIInputSaturationKey: 1 - 0.3 * s, kCIInputContrastKey: 1 - 0.06 * s, kCIInputBrightnessKey: 0,
-        ])
-        let blocks = small.clampedToExtent()
-            .applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: CIVector(x: e.minX, y: e.minY), kCIInputScaleKey: 8])
-            .cropped(to: e)
-        small = FreezeTransitionRenderer.dissolve(small, blocks, 0.08 + 0.14 * s).cropped(to: e)
-        small = small.applyingFilter("CIColorPosterize", parameters: ["inputLevels": 40 - 22 * s])
-        guard f < 0.98 else { return small.cropped(to: r) }
-        let up = small.clampedToExtent()
-            .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY)
-                .concatenating(CGAffineTransform(scaleX: r.width / e.width, y: r.height / e.height)))
-        return up.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.4 / f])
-            .cropped(to: r)
+    /// Sent as if the call had turned the resolution down to `height` lines: scaled down, really
+    /// JPEG-encoded at the quality of that rung (or `quality`), deblocked, scaled up bilinearly.
+    static func lowResolution(_ img: CIImage, _ r: CGRect, height: Double, strength s: Double, quality: Double? = nil) -> CIImage {
+        CallCodec.degrade(img, r, height: height, quality: quality ?? max(CallCodec.quality(height: height) - 0.02 * s, 0.05))
     }
 
     // MARK: Bad signal
@@ -674,7 +745,9 @@ private struct BurstEffectRow: View {
         DisclosureGroup(isExpanded: $expanded) {
             Text(kind.summary).font(.caption).foregroundStyle(.secondary)
             EffectSlider(title: "Stärke", value: setting.strength)
-                .help("Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
+                .help(kind == .connBreakdown
+                    ? "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang der Hänger ist und wie lange es schlecht bleibt."
+                    : "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
             EffectSlider(title: "Häufigkeit", value: setting.frequency)
                 .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
         } label: {
@@ -715,7 +788,7 @@ private struct EffectSlider: View {
     }
 }
 
-/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘5, ⌃⌥⌘1 … ⌃⌥⌘6 (jetzt auslösen) and ⌥⌘0
+/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘5, ⌃⌥⌘1 … ⌃⌥⌘7 (jetzt auslösen) and ⌥⌘0
 /// (work wherever the sidebar is scrolled).
 struct EffectsMenuItems: View {
     @ObservedObject var effects = LiveEffectsController.shared
