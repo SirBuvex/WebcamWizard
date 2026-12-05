@@ -156,7 +156,7 @@ struct FreezeSection: View {
 
     var body: some View {
         HStack {
-            FreezeButton()
+            FreezeButton(shortcut: false)
             Spacer()
             if model.freezeActive {
                 Text(model.activeFreezeIsLoop ? "Schleife läuft" : "Standbild aktiv")
@@ -281,6 +281,8 @@ struct FreezeThumbnail: View {
 /// Freeze / back to live (⇧⌘F).
 struct FreezeButton: View {
     @EnvironmentObject var model: AppModel
+    /// Only one of the two Freeze buttons (the one in the preview) carries ⇧⌘F.
+    var shortcut = true
 
     var body: some View {
         Button {
@@ -292,7 +294,7 @@ struct FreezeButton: View {
         .controlSize(.large)
         .tint(model.freezeActive ? .cyan : nil)
         .buttonStyle(.borderedProminent)
-        .keyboardShortcut("f", modifiers: [.command, .shift])
+        .keyboardShortcut(shortcut ? KeyboardShortcut("f", modifiers: [.command, .shift]) : nil)
         .help(model.freezeActive ? "Zurück zum Live-Bild (mit dem gewählten Übergang) – ⇧⌘F"
                                  : "Bild für die virtuelle Kamera sofort einfrieren (\(model.freezeMode.label)) und in der Galerie speichern – ⇧⌘F")
     }
