@@ -96,17 +96,25 @@ struct AlignmentAidControls: View {
     }
 }
 
-/// Footer button next to Freeze: switches the aid while a freeze goes out.
-struct AlignmentAidButton: View {
-    @ObservedObject var aid = AlignmentAidController.shared
+/// Footer button next to "Ausrichten": the options of the alignment aid in a popover.
+struct AlignmentOptionsButton: View {
+    @State private var shown = false
 
     var body: some View {
-        if aid.freezeActive {
-            Toggle(isOn: $aid.shown) {
-                Label("Ausrichten", systemImage: "square.on.square.dashed")
+        Button {
+            shown.toggle()
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+        }
+        .buttonStyle(.borderless)
+        .help("Optionen der Ausrichthilfe (automatisch an, Darstellung, Deckkraft, Bezugsbild)")
+        .accessibilityLabel("Optionen der Ausrichthilfe")
+        .popover(isPresented: $shown, arrowEdge: .top) {
+            Form {
+                Section("Ausrichthilfe (nur Vorschau)") { AlignmentAidControls() }
             }
-            .toggleStyle(.button)
-            .help("Ausrichthilfe (nur Vorschau, ⌥⌘A): Live-Bild mit dem Freeze darüber. Der Stream zeigt weiter den Freeze.")
+            .formStyle(.grouped)
+            .frame(width: 400, height: 280)
         }
     }
 }
