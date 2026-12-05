@@ -120,15 +120,19 @@ final class WebcamController: ObservableObject {
     }
     var onLog: ((String) -> Void)?
 
-    private let session = AVCaptureSession()
-    private let output = AVCaptureVideoDataOutput()
+    // Lazy: a preview controller never creates a capture session.
+    private lazy var session = AVCaptureSession()
+    private lazy var output = AVCaptureVideoDataOutput()
     private let receiver = FrameReceiver()
     private let captureQueue = DispatchQueue(label: "webcamwizard.webcam.frames", qos: .userInitiated)
     private let sessionQueue = DispatchQueue(label: "webcamwizard.webcam.session", qos: .userInitiated)
     private var device: AVCaptureDevice?
     private var observers: [NSObjectProtocol] = []
+    /// Preview/render controller: fake devices, formats and controls, no AVFoundation access.
+    private let previewMode: Bool
 
     init() {
+        previewMode = false
         output.alwaysDiscardsLateVideoFrames = true
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         output.setSampleBufferDelegate(receiver, queue: captureQueue)
@@ -140,6 +144,18 @@ final class WebcamController: ObservableObject {
                 MainActor.assumeIsolated { self?.devicesChanged() }
             })
         }
+    }
+
+    /// Preview/render: the scenario's fake webcam (running if it is the source), never AVFoundation.
+    init(preview scenario: PreviewScenario) {
+        previewMode = true
+        devices = [WebcamInfo(id: PreviewScenario.webcamID, name: PreviewScenario.webcamName)]
+        guard scenario.source == .webcam else { return }
+        runningID = PreviewScenario.webcamID
+        formats = PreviewScenario.webcamFormats
+        currentFormat = formats.first { $0.width == 1920 }
+        controls = PreviewScenario.webcamControls
+        status = "Aktiv – „\(PreviewScenario.webcamName)“"
     }
 
     // MARK: Devices
@@ -165,6 +181,7 @@ final class WebcamController: ObservableObject {
     }
 
     func refreshDevices() {
+        guard !previewMode else { return }
         let list = Self.discover().map { WebcamInfo(id: $0.uniqueID, name: $0.localizedName) }
         if list != devices { devices = list }
     }
@@ -186,6 +203,13 @@ final class WebcamController: ObservableObject {
     func start(_ id: String) {
         stop(keepID: false)
         runningID = id
+        guard !previewMode else {
+            formats = PreviewScenario.webcamFormats
+            currentFormat = formats.first { $0.width == 1920 }
+            controls = PreviewScenario.webcamControls
+            status = "Aktiv – „\(devices.first { $0.id == id }?.name ?? "Webcam")“"
+            return
+        }
         guard let device = AVCaptureDevice(uniqueID: id), !Self.isOwnVirtualCamera(device) else {
             status = "Webcam nicht gefunden – anschließen oder andere Quelle wählen"
             return
@@ -233,6 +257,7 @@ final class WebcamController: ObservableObject {
         currentFormat = nil
         controls = WebcamControls()
         if !keepID { status = "" }
+        guard !previewMode else { return }
         let session = self.session
         sessionQueue.async {
             if session.isRunning { session.stopRunning() }
@@ -242,7 +267,7 @@ final class WebcamController: ObservableObject {
         }
     }
 
-    var isRunning: Bool { device != nil && status.hasPrefix("Aktiv") }
+    var isRunning: Bool { (device != nil || (previewMode && runningID != nil)) && status.hasPrefix("Aktiv") }
 
     // MARK: Formats
 
@@ -298,6 +323,7 @@ final class WebcamController: ObservableObject {
     }
 
     func select(_ option: WebcamFormatOption) {
+        if previewMode, runningID != nil { currentFormat = option; return }
         guard let device, let id = runningID else { return }
         UserDefaults.standard.set(option.id, forKey: "webcamFormat.\(id)")
         currentFormat = option
@@ -312,6 +338,7 @@ final class WebcamController: ObservableObject {
     // MARK: Controls
 
     func readControls() {
+        guard !previewMode else { return }
         guard let d = device else { controls = WebcamControls(); return }
         var c = WebcamControls()
         c.focusModes = [.continuousAutoFocus, .autoFocus, .locked].filter(d.isFocusModeSupported)
@@ -362,6 +389,7 @@ final class WebcamController: ObservableObject {
 
     /// Center Stage is a system setting shared by all apps; the app may switch it (cooperative mode).
     func setCenterStage(_ on: Bool) {
+        guard !previewMode else { controls.centerStageOn = on; return }
         AVCaptureDevice.centerStageControlMode = .cooperative
         AVCaptureDevice.isCenterStageEnabled = on
         readControls()
@@ -387,6 +415,7 @@ final class WebcamController: ObservableObject {
     /// System video effects menu (Portrait, Studio Light, Center Stage, reactions …): only the user
     /// can switch these, the app can just open the panel.
     func showVideoEffects() {
+        guard !previewMode else { return }
         AVCaptureDevice.showSystemUserInterface(.videoEffects)
     }
 }
