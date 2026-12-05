@@ -8,7 +8,7 @@ bereit, kann das Bild per **Freeze** anhalten (Standbild oder kurze Schleife) un
 ## Bedienung (ab 1.7)
 
 - **Hauptfenster:** Oben die **Toolbar** mit Quelle (Lumix/Webcams, „Lumix neu verbinden“), Status-Pille
-  („Sendet: LIVE“ grün, „FREEZE“ cyan, „+ n Effekte“ pink), Format-Menü (Passe-partout-Format live, Kameraformat für
+  („Sendet: LIVE“ grün, „FREEZE“ orange, „+ n Effekte“ pink), Format-Menü (Passe-partout-Format live, Kameraformat für
   neu geöffnete Kameras, Füllen/Ganzes Bild, „Eigenes Verhältnis bearbeiten …“), Passe-partout an/aus, Freeze/Live,
   Effekte-Menü und Belichtung (Popover mit den Rädern; bei einer Webcam deren Regler). Links die **Vorschau** mit
   Fußleiste (Status, Ausrichten + Optionen, Freeze), darunter die waagerechte **Galerie-Leiste** (Klick sendet, die
@@ -21,11 +21,14 @@ bereit, kann das Bild per **Freeze** anhalten (Standbild oder kurze Schleife) un
   LUT), **Freeze** (Art, Schleife mit „Feintuning der Schleife“, Übergänge „Balken einblenden“, „Freeze → Live“,
   „Galerie → Stream“, Ausrichthilfe, „Im Finder zeigen“) und **Effekte** (alle Effekte mit Stärke, Häufigkeit,
   „Schwankend“, Gruppe „Schlechte Verbindung“ mit „Jetzt auslösen“).
-- **Schwebende Steuerung (HUD, ⇧⌘H) und Menüleiste:** Das HUD liegt über allen Fenstern und Spaces, auch neben
-  Videocall-Apps im Vollbild, aktiviert die App beim Klicken nicht und merkt sich seine Position. Es zeigt Status,
+- **Schwebende Steuerung (HUD) und Menüleiste:** Das HUD liegt über allen Fenstern und Spaces, auch neben
+  Videocall-Apps im Vollbild, aktiviert die App beim Klicken nicht und merkt sich seine Position; es bleibt immer ganz auf einem vorhandenen Bildschirm (nach
+  Monitorwechsel oder Größenänderung wird es zurückgeholt). Es zeigt Status,
   Freeze/Live, eine kompakte Galerie (Klick sendet), Effekt-Knöpfe und Ausrichten. Dieselben Bedienelemente gibt es
-  im Menüleisten-Symbol (cyan bei Freeze, pink bei Effekten) mit „HUD zeigen“, „WebcamWizard öffnen“,
-  „Einstellungen …“ und „Beenden“. Optional zeigt das Dock-Symbol „FREEZE“ / „FX n“.
+  im Menüleisten-Symbol (orange bei Freeze, pink bei Effekten) mit „Schwebende Steuerung zeigen/ausblenden“,
+  „Schwebende Steuerung zurücksetzen“ (wieder oben rechts), „WebcamWizard öffnen“, „Einstellungen …“ und „Beenden“. Das HUD hat bewusst **kein Tastenkürzel** (⇧⌘H öffnete
+  in Discord die Hilfe); geöffnet wird es über das Menüleisten-Symbol oder ohne Kürzel im Menü „Steuerung“.
+  Während eines Freeze sind Vorschau-Rahmen, Hinweis „FREEZE“ und das gesendete Galeriebild orange umrandet. Optional zeigt das Dock-Symbol „FREEZE“ / „FX n“.
 - **Einstellungen (⌘,):** Tabs **Quelle** (Lumix-Status, Neu verbinden, Live-View-Größe, Webcam-Status und
   -Auflösung, Spiegeln), **Ausgabe** (Kameraformat, Füllen/Ganzes Bild, Eigene Kamera A/B, eigenes
   Passe-partout-Verhältnis, Balkenfarbe, welche Kamera im Call zu wählen ist, „Außerdem in Benutzung“),
@@ -43,7 +46,6 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Passe-partout-Format weiter / zurück | ⌥⌘→ / ⌥⌘← |
 | Galerie-Freeze 1–9 senden | ⌃⌘1 … ⌃⌘9 |
 | Ausrichthilfe (nur während eines Freeze) | ⌥⌘A |
-| Schwebende Steuerung (HUD) ein/aus | ⇧⌘H |
 | Protokoll ein/aus | ⌥⌘L |
 | Seitenleiste: Kamera / Bild / Freeze / Effekte | ⌘1 / ⌘2 / ⌘3 / ⌘4 |
 | Effekt an/aus: Schlechter Empfang, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung | ⌥⌘1 … ⌥⌘5 |
@@ -69,7 +71,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | AF-Modus | Wo die Kamera scharfstellt: Verfolgung, gesamtes Feld, Zone, 1-Feld oder Punkt. |
 | Fokusfeld | Position des Fokusfelds; bei 1-Feld und Zone per Klick in die Vorschau. |
 | Autofokus | Einmal scharfstellen („Autofokus auslösen“). |
-| HUD | Schwebende Steuerung über allen Fenstern (⇧⌘H). |
+| HUD | Schwebende Steuerung über allen Fenstern (über das Menüleisten-Symbol). |
 
 ## Funktionen
 
@@ -104,7 +106,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Live-Auflösung der Quelle (Lumix: die gewählte Live-View-Größe, für die beste Qualität die größte wählen;
     Webcam: die gewählte Auflösung, Schleifen höchstens 1280 Pixel lang). Seitenverhältnis, Passe-partout mit
     Übergängen, Spiegeln, LUT und Bildregler wirken live auch auf einen Freeze und lassen sich währenddessen ändern.
-  - Während Freeze: türkiser Rahmen und Hinweis „FREEZE – … wird gesendet“ in der Vorschau, oben rechts klein das
+  - Während Freeze: oranger Rahmen und Hinweis „FREEZE – … wird gesendet“ in der Vorschau, oben rechts klein das
     echte Live-Bild („Live (nicht gesendet)“). Klicks in die Vorschau setzen dann keinen Fokus.
   - **Ausrichthilfe** (ab 1.6.9, nur in der App-Vorschau, nie im Stream): Damit der Übergang zurück zu Live nicht
     auffällt, zeigt die große Vorschau während eines Freeze das **Live-Bild mit dem Freeze darüber** – man bringt sich
@@ -113,8 +115,9 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     (nicht beim „Übergang testen“). Darstellung: **Halbtransparent** (Deckkraft 10–90 %), **Differenz** (je schwärzer,
     desto deckungsgleicher) oder **Konturen** (Kanten des Freeze cyan über dem abgedunkelten Live-Bild), siehe
     `docs/ausrichthilfe.png`. Unten links zeigt ein Balken die **Deckung** in Prozent (grob gemessen,
-    Helligkeitsänderungen werden herausgerechnet; grün ab 85 %). Während der Ausrichthilfe: oranger Rahmen und Hinweis
-    „AUSRICHTEN – Stream zeigt weiter den Freeze“, oben rechts klein, was wirklich gesendet wird („Gesendet (Freeze)“).
+    Helligkeitsänderungen werden herausgerechnet; grün ab 85 %). Während der Ausrichthilfe: cyanfarbener Rahmen und Hinweis
+    „AUSRICHTEN – Stream zeigt weiter den Freeze“ (bewusst anders als das Orange des Freeze), oben rechts klein, was
+    wirklich gesendet wird („Gesendet (Freeze)“, orange umrandet).
     Geometrie wie die Ausgabe (Format, Zuschnitt, Passe-partout, Spiegeln); LUT und Bildregler wirken auf beide Bilder,
     Dauereffekte nur auf den gesendeten Freeze. **Bezugsbild bei Schleifen:** „Gesendetes Bild“ (Standard – genau von
     diesem Bild startet der Übergang zurück zu Live; es bewegt sich allerdings mit der Schleife), „Letztes Bild“ (bei

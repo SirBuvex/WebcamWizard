@@ -232,7 +232,7 @@ struct GalleryStrip: View {
 }
 
 /// Thumbnail of the gallery strip (looks like `FreezeThumbnail`, fixed height, width from the
-/// freeze's aspect ratio): cyan frame while sent, loop badge, selection mark, shortcut number.
+/// freeze's aspect ratio): orange frame while sent, loop badge, selection mark, shortcut number.
 struct GalleryThumb: View {
     let item: FreezeItem
     var height: CGFloat = 66

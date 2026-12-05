@@ -61,7 +61,6 @@ struct ControlMenuItems: View {
         Button(hud.isVisible ? "Schwebende Steuerung (HUD) ausblenden" : "Schwebende Steuerung (HUD) zeigen") {
             hud.toggle(model: model)
         }
-        .appShortcut(.hud)
     }
 }
 
