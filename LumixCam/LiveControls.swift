@@ -247,7 +247,7 @@ struct EffectQuickBar: View {
                 group("Ausbrüche", bursts)
             case .compact:
                 QuickFlowLayout(spacing: 4) {
-                    ForEach(LiveEffectKind.allCases) { kind in EffectQuickToggle(kind: kind, size: .compact) }
+                    ForEach(LiveEffectKind.quickBarOrder) { kind in EffectQuickToggle(kind: kind, size: .compact) }
                 }
             }
         }
@@ -278,7 +278,7 @@ struct EffectQuickBar: View {
         if !kinds.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
-                QuickFlowLayout(spacing: 4) {
+                QuickFlowLayout(spacing: 4, balanced: true) {
                     ForEach(kinds) { kind in EffectQuickToggle(kind: kind, size: .regular) }
                 }
             }
@@ -338,9 +338,19 @@ struct EffectQuickToggle: View {
     }
 }
 
-/// Wraps its children into rows (left-aligned).
+extension LiveEffectKind {
+    /// Order of the flat quick bars (HUD, menu bar): permanent effects first, then the bursts –
+    /// `allCases` has the newer permanent effects behind the bursts.
+    static var quickBarOrder: [LiveEffectKind] {
+        allCases.filter { !connectionBursts.contains($0) } + connectionBursts
+    }
+}
+
+/// Wraps its children into rows (left-aligned). `balanced`: as many rows as needed, but filled
+/// evenly (no lone last button).
 struct QuickFlowLayout: SwiftUI.Layout {
     var spacing: CGFloat = 4
+    var balanced = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(width: proposal.width, subviews)
@@ -369,6 +379,21 @@ struct QuickFlowLayout: SwiftUI.Layout {
     }
 
     private func arrange(width: CGFloat?, _ subviews: Subviews) -> [Row] {
+        let rows = greedyRows(width: width, subviews)
+        guard balanced, rows.count > 1 else { return rows }
+        // Narrowest width that still needs no more rows than the greedy fill.
+        let total = rows.map(\.width).reduce(0, +) + spacing * CGFloat(rows.count - 1)
+        var target = (total / CGFloat(rows.count)).rounded(.up)
+        let limit = width ?? total
+        while target < limit {
+            let candidate = greedyRows(width: target, subviews)
+            if candidate.count <= rows.count { return candidate }
+            target += 4
+        }
+        return rows
+    }
+
+    private func greedyRows(width: CGFloat?, _ subviews: Subviews) -> [Row] {
         let maxWidth = width ?? .infinity
         var rows: [Row] = []
         var row = Row()

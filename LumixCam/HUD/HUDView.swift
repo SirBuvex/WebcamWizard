@@ -92,7 +92,7 @@ struct HUDEffects: View {
                                                 : "Alle Effekte aus, laufende Ausbrüche brechen ab – \(AppShortcut.effectsAllOff.label)")
             }
             QuickFlowLayout(spacing: 5) {
-                ForEach(LiveEffectKind.allCases) { kind in EffectQuickToggle(kind: kind, size: .regular) }
+                ForEach(LiveEffectKind.quickBarOrder) { kind in EffectQuickToggle(kind: kind, size: .regular) }
             }
         }
     }
