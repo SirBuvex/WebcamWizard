@@ -71,6 +71,7 @@ final class HUDPanelController: ObservableObject {
 
     /// At app start: shows the HUD if "HUD beim Start zeigen" is on, else records it as hidden.
     func showAtLaunchIfNeeded(model: AppModel) {
+        Self.discardSavedFrameIfOffScreen()
         let defaults = UserDefaults.standard
         let atLaunch = defaults.object(forKey: UIKeys.hudShowAtLaunch) as? Bool ?? UIKeys.hudShowAtLaunchDefault
         if atLaunch { show(model: model) } else { setVisible(false) }
@@ -167,6 +168,18 @@ final class HUDPanelController: ObservableObject {
         let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         return CGPoint(x: max(visible.minX + margin, visible.maxX - size.width - margin),
                        y: visible.maxY - size.height - margin)
+    }
+
+    /// At start, also with the HUD hidden: forgets a saved position that is not fully visible on a
+    /// screen that exists now (e.g. the one saved by 1.7.0 past the right edge), so the next "zeigen"
+    /// starts at the default place.
+    private static func discardSavedFrameIfOffScreen() {
+        guard let saved = UserDefaults.standard.string(forKey: "NSWindow Frame \(frameAutosaveName)") else { return }
+        // Format: "x y w h screenX screenY screenW screenH".
+        let numbers = saved.split(separator: " ").compactMap { Double($0) }
+        guard numbers.count >= 4 else { return }
+        let rect = NSRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
+        if !isFullyVisible(rect) { NSWindow.removeFrame(usingName: frameAutosaveName) }
     }
 
     /// The rect lies completely within the visible area of one screen.
