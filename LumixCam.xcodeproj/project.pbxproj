@@ -17,6 +17,7 @@
 		4CCECF9FF6D9AC25EBF818C2 /* AppearanceSetting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F16A52F9060E09EF51E8AA6 /* AppearanceSetting.swift */; };
 		4D6E8458140F5784628119E2 /* FreezeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB394B3DCF7A5B665F0A87B /* FreezeLibrary.swift */; };
 		515748AB43F73FD443D9AA9B /* VirtualCameraSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96434227828F94D4F67E1A16 /* VirtualCameraSink.swift */; };
+		51BB7DA8C7860C7100E6A4C4 /* PreviewLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAFFBC92E1523D926C5014D3 /* PreviewLayout.swift */; };
 		5216DE62C9E84A8EFBAB55B2 /* ImageAdjuster.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B37E3C86C8269B892F4D927 /* ImageAdjuster.swift */; };
 		53469AC59DB188C436ADB184 /* FreezeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4887B7489D85B5E3CC65D4E5 /* FreezeEngine.swift */; };
 		61E16E2E4C78668EE00585A8 /* LUTBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */; };
@@ -85,6 +86,7 @@
 		CEA4368E01233F4ACF104720 /* LumixCamApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumixCamApp.swift; sourceTree = "<group>"; };
 		D4041FBA42159043F9C89AC4 /* GlassTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassTuning.swift; sourceTree = "<group>"; };
 		D4458CA701F88914137C0F50 /* LUTLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTLibrary.swift; sourceTree = "<group>"; };
+		DAFFBC92E1523D926C5014D3 /* PreviewLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewLayout.swift; sourceTree = "<group>"; };
 		E886772185A4032DD611AB5E /* LumixPTP */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LumixPTP; path = Packages/LumixPTP; sourceTree = SOURCE_ROOT; };
 		ECB394B3DCF7A5B665F0A87B /* FreezeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreezeLibrary.swift; sourceTree = "<group>"; };
 		F525A216E6E6EC02345BB3E7 /* ExtensionProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionProvider.swift; sourceTree = "<group>"; };
@@ -131,6 +133,7 @@
 				3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */,
 				D4458CA701F88914137C0F50 /* LUTLibrary.swift */,
 				301D53533371BC76DB1FD982 /* MatteTransitions.swift */,
+				DAFFBC92E1523D926C5014D3 /* PreviewLayout.swift */,
 				9AD267013A37F256DBAAA999 /* SourceFreezeViews.swift */,
 				96434227828F94D4F67E1A16 /* VirtualCameraSink.swift */,
 				19DA14323D6FEDB2B4CB31B0 /* WebcamSource.swift */,
@@ -323,6 +326,7 @@
 				CCEC7A7D8CCD55EAA99F00F1 /* LumixCamApp.swift in Sources */,
 				2519A25D9E55D7A65E6C8CCD /* LumixCamShared.swift in Sources */,
 				EFD1C6B433140F6794ED52F2 /* MatteTransitions.swift in Sources */,
+				51BB7DA8C7860C7100E6A4C4 /* PreviewLayout.swift in Sources */,
 				0AAA77709DA069961F5AD304 /* SourceFreezeViews.swift in Sources */,
 				515748AB43F73FD443D9AA9B /* VirtualCameraSink.swift in Sources */,
 				F702587D8EAD059AF610585F /* WebcamSource.swift in Sources */,
@@ -346,13 +350,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard;
 				CODE_SIGN_ENTITLEMENTS = LumixCam/LumixCam.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				INFOPLIST_FILE = LumixCam/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.6.4;
+				MARKETING_VERSION = 1.6.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lumixcam.LumixCam;
 				PRODUCT_NAME = WebcamWizard;
 				SDKROOT = macosx;
@@ -528,13 +532,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard;
 				CODE_SIGN_ENTITLEMENTS = LumixCam/LumixCam.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				INFOPLIST_FILE = LumixCam/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.6.4;
+				MARKETING_VERSION = 1.6.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lumixcam.LumixCam;
 				PRODUCT_NAME = WebcamWizard;
 				SDKROOT = macosx;
