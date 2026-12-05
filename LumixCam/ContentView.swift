@@ -479,6 +479,7 @@ struct SettingsPanel: View {
                                         iso: model.wheelData(.iso),
                                         shutterAngle: model.wheelData(.shutterAngle),
                                         cameraFPS: model.cameraFPS,
+                                        recordingFPS: model.recordingFPS,
                                         revision: model.settingsRevision) { setting, value in
                         Task { await model.set(setting, to: value) }
                     }

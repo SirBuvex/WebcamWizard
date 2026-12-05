@@ -69,6 +69,7 @@ enum ShutterDisplay {
             defaults.set(defaults.object(forKey: fpsKey) == nil, forKey: autoKey)
         }
         defaults.removeObject(forKey: derivedKey)
+        if !fpsChoices.contains(defaults.double(forKey: lastDerivedKey)) { defaults.removeObject(forKey: lastDerivedKey) }
     }
 
     enum Source {

@@ -989,6 +989,8 @@ struct ExposureWheelsPanel: View {
     var shutterAngle = WheelData(current: 0, allowed: [])
     /// Frame rate derived from the camera (angle and time), for converting angles to times.
     var cameraFPS: Double?
+    /// Recording frame rate for "Automatisch" (angle mode, common rate only).
+    var recordingFPS: Double?
     /// Changes whenever the camera values were re-read; the wheels then snap to the real values.
     var revision = 0
     /// Called once per snapped change, never during a drag.
@@ -1007,7 +1009,7 @@ struct ExposureWheelsPanel: View {
     @AppStorage(ShutterDisplay.lastDerivedKey) private var lastDerivedFPS = 0.0
     /// Frame rate from the settings ("Automatisch" or a fixed rate).
     private var displayFPS: Double {
-        ShutterDisplay.resolve(auto: angleFPSAuto, manual: angleFPS, derived: cameraFPS, lastDerived: lastDerivedFPS).fps
+        ShutterDisplay.resolve(auto: angleFPSAuto, manual: angleFPS, derived: recordingFPS, lastDerived: lastDerivedFPS).fps
     }
     private var shutterAngleFPS: Double? { shutterAsAngle ? displayFPS : nil }
 
