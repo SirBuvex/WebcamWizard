@@ -160,6 +160,17 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     etwa 360p (Stärke 0 %) bzw. 144p (100 %), mit vereinzelten Hängern; es bleibt eine Weile schlecht
     (Qualität pumpt) und erholt sich in Stufen. Dauer etwa 10–18 s, jedes Mal anders (Anzahl und Länge der
     Drops, Hänger, Stufenfolge, Tempo). Kontaktbögen: `docs/verbindung-bricht-ein.png`, `docs/verbindung-varianten.png`.
+    Option **Dauerhaft** (ab 1.7.3, gespeichert; beim Start ist der Effekt trotzdem aus): Einschalten bzw. ⌃⌥⌘7
+    löst den Einbruch wie oben aus, danach bleibt die Verbindung schlecht, bis du sie beendest – instabil um die
+    Stufe der Stärke (eine Stufe besser bis zwei schlechter): Qualität pumpt, kurze Drops, mal stockende Bildrate,
+    ab und zu ein längerer Hänger, ein weiterer Einbruch eine Stufe tiefer (Hänger, Keyframe oft Slice für Slice)
+    oder eine teilweise Erholung eine Stufe höher; jedes Mal anders (Zufalls-Seed). Der Häufigkeit-Regler steuert,
+    wie unruhig (selten: Stufenwechsel etwa alle 8–20 s; oft: alle 2–5 s, ständig Drops). Erneut ⌃⌥⌘7 oder
+    Ausschalten: Erholung in Stufen wie beim Ausschalten von ⌥⌘5 (der Hinweis „EFFEKT AKTIV“ bleibt, bis sie fertig
+    ist); ⌥⌘0 ist sofort sauber. **Abgrenzung:** „Schlechte Auflösung“ (⌥⌘5) ist ruhig heruntergeregelt (feste
+    oder langsam schwankende Auflösung, kaum Hänger), „Verbindung bricht ein – dauerhaft“ ist ein instabiles Netz.
+    Gemessen (1080p, M-Mac, 2 × 62 s): Mittel 5,1 ms, p95 9,3 ms, max. 20–23 ms pro Bild. Kontaktbogen mit
+    Zeitleiste für zwei Seeds: `docs/einbruch-dauerhaft.png`.
   - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt;
     Stärke ≈ 720p (0 %) bis ≈ 144p (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Ab 1.6.12 mit **echter
     JPEG-Kompression**: das verkleinerte Bild wird je Frame mit der Qualität der Stufe kodiert (ImageIO über
