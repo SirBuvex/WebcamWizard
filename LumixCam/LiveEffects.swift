@@ -84,7 +84,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connFrameDrops: "Das Bild hängt kurz, dann läuft es stockend weiter (fehlende und doppelte Bilder), bis es sich fängt."
         case .connRowRebuild: "Das Bild hängt, dann baut sich das aktuelle ruckweise von oben nach unten neu auf."
         case .connBlockRebuild: "Das Bild hängt, dann kommt das aktuelle Bild Slice für Slice zurück (Makroblock-Zeilen, einzelne verspätet), erst komprimiert, dann scharf."
-        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders."
+        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders. Mit „Dauerhaft“ bleibt die Verbindung danach instabil, bis du sie beendest."
         case .connBlurSharpen: "Das Bild hängt, dann kommt es grob und matschig zurück und wird in wenigen Stufen wieder scharf."
         case .connDatamosh: "Das Bild hängt, dann verschmiert die Bewegung die Pixel des hängenden Bilds, bis ein sauberes Bild alles ersetzt."
         case .connFrozenRegions: "Das Bild hängt, dann läuft es weiter – nur einige Rechtecke bleiben noch stehen und lösen sich nacheinander."
@@ -117,6 +117,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         switch self {
         case .vhs: "Wie oft zusätzlich Spurlage-Störungen durchs Bild laufen (selten: etwa alle 25 s, oft: alle 1–2 s)."
         case .lowResolution: "Wie oft die Auflösung wechselt (selten: etwa alle 25 s, oft: alle 1–2 s)."
+        case .connBreakdown: "Wie oft ein Einbruch kommt (selten: etwa alle 25 s, oft: alle 1–2 s). Dauerhaft: wie unruhig die Verbindung ist (selten: ruhig, ab und zu ein Hänger; oft: ständig Drops, Hänger und Stufenwechsel)."
         default: "Wie oft der Effekt auftritt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         }
     }
@@ -130,6 +131,12 @@ struct LiveEffectSetting: Equatable {
     var frequency = 0.5
     /// Only "Schlechte Auflösung": the resolution changes in steps over time.
     var fluctuating = false
+    /// Only "Verbindung bricht ein": after the breakdown it stays bad (unstable) until switched
+    /// off or triggered again, then recovers in rungs. Stored; `enabled` is off at every start.
+    var permanent = false
+
+    /// "Verbindung bricht ein" running permanently (switched on with the option "Dauerhaft").
+    var permanentOn: Bool { enabled && permanent }
 }
 
 typealias LiveEffectSettings = [LiveEffectKind: LiveEffectSetting]
@@ -182,6 +189,21 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var lowResLastHeight = CallCodec.full
     private var lowResNextDrop = 0.0, lowResDropUntil = 0.0
     private var lowResNextPump = 0.0, lowResPumpUntil = 0.0
+    /// "Verbindung bricht ein" dauerhaft: the breakdown (intro), then stretches of an unstable
+    /// connection one after the other, after switching off the recovery.
+    private struct Permanent {
+        enum Phase { case intro, unstable, recovery }
+        var phase: Phase
+        var seed: UInt64
+        /// Number of the current unstable stretch (each drawn from `seed` and it).
+        var index: Int
+        var stream: CallStream
+        var start: Double
+        func height(at now: Double) -> Double { stream.script.step(at: max(now - start, 0)).height }
+    }
+    private var permanent: Permanent?
+    /// Seed of a permanent breakdown (random; fixed in tests and renders).
+    var seedSource: () -> UInt64 = { UInt64.random(in: .min ... .max) }
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
@@ -197,6 +219,19 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         lock.withLock { states[kind]?.event.map { ($0.start, $0.duration) } }
     }
 
+    /// "Verbindung bricht ein" dauerhaft runs (also while it recovers after switching off).
+    var permanentBreakdownRunning: Bool { lock.withLock { permanent != nil } }
+
+    /// Phase and height of the permanent breakdown at `now`; for tests and renders.
+    func permanentBreakdownState(now: Double) -> (phase: String, height: Double, hang: Bool)? {
+        lock.withLock {
+            permanent.map { p in
+                let t = max(now - p.start, 0)
+                return ("\(p.phase)", p.height(at: now), p.stream.script.hang(at: t) != nil)
+            }
+        }
+    }
+
     /// Height of the current rung of "Schlechte Auflösung" when fluctuating (else nil); for tests.
     var lowResRungHeight: Double? { lock.withLock { lowResRung.map { Self.lowResLadder[$0] } } }
 
@@ -206,6 +241,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     func trigger(_ kind: LiveEffectKind) -> Double {
         lock.withLock {
             guard LiveEffectKind.connectionBursts.contains(kind) else { return 0 }
+            if kind == .connBreakdown, permanent != nil { return 0 }
             if let e = states[kind]?.event { return e.duration }
             let strength = _settings[kind]?.strength ?? 0.5
             let seed = UInt64.random(in: .min ... .max)
@@ -223,6 +259,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             pending = [:]
             renderers = [:]
             streams = [:]
+            permanent = nil
             lowResWasOn = false
             lowResRamp = nil
             lowResLastHeight = CallCodec.full
@@ -275,10 +312,18 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         lock.lock()
         defer { lock.unlock() }
         let settings = _settings
+        updatePermanent(settings[.connBreakdown] ?? LiveEffectSetting(), now: now)
         // Burst scheduling.
         var active: [LiveEffectKind: (Event, LiveEffectSetting)] = [:]
         for kind in LiveEffectKind.allCases where kind != .lowResolution {
             let s = settings[kind] ?? LiveEffectSetting()
+            if kind == .connBreakdown, permanent != nil {
+                // The permanent breakdown replaces the bursts (also while it recovers).
+                states[kind] = nil
+                pending[kind] = nil
+                streams[kind] = nil
+                continue
+            }
             var state = states[kind]
             if let e = state?.event, now - e.start >= e.duration {
                 state?.event = nil
@@ -352,7 +397,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             lowResNextDrop = 0
             lowResNextPump = 0
         }
-        guard vhsOn || lowRes != nil || lowResRamp != nil || !active.isEmpty else {
+        guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || !active.isEmpty else {
             stutterHold = nil
             remember(image, now: now, owned: false)
             return image
@@ -386,6 +431,9 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             let stream = streams[.connBreakdown] ?? CallStream(script: Self.breakdownScript(seed: e.seed, strength: e.strength))
             streams[.connBreakdown] = stream
             img = stream.frame(img, rect, t: max(now - e.start, 0))
+        }
+        if let p = permanent {
+            img = p.stream.frame(img, rect, t: max(now - p.start, 0))
         }
         for kind in LiveEffectKind.connectionBursts {
             guard let (e, _) = active[kind], let transition = kind.transition else { continue }
@@ -450,6 +498,52 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         remember(out, now: now, owned: true)
         if let lowResSlot { lowResHold = (lowResSlot, out) } else { lowResHold = nil }
         return out
+    }
+
+    // MARK: Permanent breakdown
+
+    /// Starts, continues and ends "Verbindung bricht ein" dauerhaft. Switched on: the breakdown
+    /// as in a burst (down to the rung of the strength), then unstable stretches one after the
+    /// other. Switched off: recovery in rungs from where it is. Switched on again while it
+    /// recovers: unstable again from there (no second breakdown from full).
+    private func updatePermanent(_ s: LiveEffectSetting, now: Double) {
+        if s.permanentOn {
+            if permanent == nil || permanent?.phase == .recovery {
+                // Coming from a running burst or a recovery: carry on from its height.
+                let h = permanent?.height(at: now)
+                    ?? states[.connBreakdown]?.event.flatMap { e in streams[.connBreakdown].map { $0.script.step(at: now - e.start).height } }
+                    ?? CallCodec.full
+                let seed = seedSource()
+                if h >= CallCodec.full {
+                    let script = CallScript.breakdown(seed: seed, strength: s.strength, to: Self.breakdownTarget(strength: s.strength), episode: false)
+                    permanent = Permanent(phase: .intro, seed: seed, index: 0, stream: CallStream(script: script), start: now)
+                } else {
+                    let script = CallScript.unstable(seed: seed, index: 0, strength: s.strength, frequency: s.frequency,
+                                                     from: h, base: Self.breakdownTarget(strength: s.strength))
+                    permanent = Permanent(phase: .unstable, seed: seed, index: 0, stream: CallStream(script: script), start: now)
+                }
+            }
+        } else if let p = permanent, p.phase != .recovery {
+            let h = p.height(at: now)
+            if h < CallCodec.full {
+                let script = CallScript.recovery(seed: p.seed ^ 0x0FF0_0000_0000_0001, strength: s.strength, from: h, hang: 0, rebuild: 0)
+                permanent = Permanent(phase: .recovery, seed: p.seed, index: p.index, stream: CallStream(script: script), start: now)
+            } else {
+                permanent = nil
+            }
+        }
+        // Next stretch (strength and frequency as set now), or done after the recovery.
+        if let p = permanent, now - p.start >= p.stream.duration {
+            if p.phase == .recovery {
+                permanent = nil
+            } else {
+                let index = p.phase == .intro ? 0 : p.index + 1
+                let script = CallScript.unstable(seed: p.seed, index: index, strength: s.strength, frequency: s.frequency,
+                                                 from: p.stream.script.endHeight, base: Self.breakdownTarget(strength: s.strength))
+                permanent = Permanent(phase: .unstable, seed: p.seed, index: index, stream: CallStream(script: script),
+                                      start: max(p.start + p.stream.duration, now - CallScript.frame))
+            }
+        }
     }
 
     /// Keeps the last sent picture (a source frame that may point into a capture pool is only
@@ -581,6 +675,101 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     }
 }
 
+// MARK: - Unstable connection ("Verbindung bricht ein" dauerhaft)
+
+extension CallScript {
+    /// One stretch of a connection that stays bad, starting at `h0` lines: maybe first a change
+    /// of rung – another breakdown one (rarely two) rungs lower (short drops, a hang waiting for
+    /// the keyframe, often slice by slice) or a partial recovery one rung higher (soft at first) –
+    /// then a while at that rung with pumping quality, short drops, now and then stutter or a
+    /// longer hang. The rung swings around `base` (one better, two worse), drawn towards it.
+    /// `frequency` 0 … 1: how restless (stretch ≈ 8–20 s … 2–5 s, events ≈ every 1–4 s … 0.4–1.4 s).
+    /// Drawn from `seed` and `index`: every stretch different, the same again for the same pair.
+    static func unstable(seed: UInt64, index: Int, strength s: Double, frequency f: Double, from h0: Double, base: Double) -> CallScript {
+        var rng = SplitMix64(seed: seed ^ 0x0D5A_B1E0_0000_0001 ^ (UInt64(index + 1) &* 0x9E37_79B9_7F4A_7C15))
+        var c = CallScript(seed: seed ^ UInt64(index + 1) &* 0xBF58_476D_1CE4_E5B9)
+        let s = min(max(s, 0), 1), f = min(max(f, 0), 1)
+        let k = tempo(&rng), fr = frame
+        let ladder = CallCodec.ladder
+        func rung(_ h: Double) -> Int { ladder.indices.min { abs(ladder[$0] - h) < abs(ladder[$1] - h) } ?? 4 }
+        func q(_ h: Double) -> Double { CallCodec.quality(height: h) - 0.02 * s }
+        let b = rung(base)
+        let better = max(b - 1, 0), worse = min(b + 2, ladder.count - 1)
+        var r = min(max(rung(min(h0, 1080)), better), worse)
+        // A rung of the ladder outside the band (strength changed): move one towards it.
+        if rung(min(h0, 1080)) < better { r = min(rung(min(h0, 1080)) + 1, worse) }
+        var t = 0.0
+        c.steps.append(Step(at: 0, height: ladder[r], quality: q(ladder[r])))
+        // 1. Change of rung (not in the first stretch: that one follows the breakdown).
+        if index > 0, rng.unit() < 0.55 + 0.3 * f {
+            let downChance = r < b ? 0.8 : (r > b ? 0.3 : 0.55)
+            if (rng.unit() < downChance || r <= better), r < worse {
+                // Another breakdown: a few drops, the hang, the keyframe lower.
+                t = (0.2 + 0.4 * rng.unit()) * k
+                for _ in 0 ..< 1 + Int(rng.unit() * (2 + 2 * s)) {
+                    let len = Double(2 + Int(rng.unit() * 4)) * fr
+                    c.hangs.append(t ... t + len)
+                    t += len + Double(4 + Int(rng.unit() * 10)) * fr * k
+                }
+                let long = Double(12 + Int(rng.unit() * 14 + 12 * s)) * fr
+                c.hangs.append(t ... t + long)
+                t += long
+                r = min(r + (rng.unit() < 0.2 + 0.2 * s && r + 2 <= worse ? 2 : 1), worse)
+                let h = ladder[r]
+                c.steps.append(Step(at: t, height: h, quality: q(h) - 0.06))
+                if rng.unit() < 0.45 + 0.3 * s {
+                    c.rebuilds.append(rebuild(start: t, stageHeight: h, strength: s, frame: fr, rng: &rng))
+                }
+                c.steps.append(Step(at: t + (0.4 + 0.4 * rng.unit()) * k, height: h, quality: q(h)))
+                t += (0.6 + 0.4 * rng.unit()) * k
+            } else if r > better {
+                // Partial recovery: one rung up, a little soft at first.
+                t = (0.2 + 0.4 * rng.unit()) * k
+                c.steps.append(Step(at: t, height: ladder[r], quality: q(ladder[r]) + 0.04))
+                t += (0.4 + 0.5 * rng.unit()) * k
+                r -= 1
+                let h = ladder[r]
+                if rng.unit() < 0.3 { c.hangs.append(t - 2 * fr ... t) }
+                c.steps.append(Step(at: t, height: h, quality: q(h) - 0.07))
+                c.steps.append(Step(at: t + (0.25 + 0.2 * rng.unit()) * k, height: h, quality: q(h)))
+                t += (0.3 + 0.3 * rng.unit()) * k
+            }
+        }
+        // 2. A while at this rung: pumping, drops, stutter, now and then a longer hang.
+        let length = 14 * pow(3.5 / 14, f) * (0.6 + 0.8 * rng.unit()) * k
+        let end = t + length
+        let spacing = (1.6 - 1.1 * f) * k
+        var u = t + (0.3 + 0.6 * rng.unit()) * spacing
+        while u < end - 0.3 {
+            let roll = rng.unit()
+            if roll < 0.45 {
+                c.pumps.append(u ... u + Double(5 + Int(rng.unit() * 6)) * fr)
+            } else if roll < 0.8 {
+                c.hangs.append(u ... u + Double(2 + Int(rng.unit() * 4)) * fr)
+            } else if roll < 0.92 {
+                // Stutter: 15 or 10 fps for a moment.
+                let period = rng.unit() < 0.6 ? 2.0 : 3.0
+                let stop = min(u + (0.4 + 0.8 * rng.unit()) * k, end - 0.1)
+                var v = u
+                while v < stop {
+                    c.hangs.append((v + fr * 0.5) ... (v + fr * (period - 0.5)))
+                    v += period * fr
+                }
+                u = v
+            } else {
+                // A longer hang (8–18 frames, longer when strong), then a keyframe at the same rung.
+                let len = Double(8 + Int(rng.unit() * 8 + 4 * s)) * fr
+                c.hangs.append(u ... u + len)
+                c.pumps.append(u + len ... u + len + 6 * fr)
+                u += len
+            }
+            u += (0.25 + 0.75 * rng.unit()) * spacing
+        }
+        c.duration = end
+        return c
+    }
+}
+
 // MARK: - Controller (UI state)
 
 /// Settings of the permanent effects for the UI and the menu. Switched off at every start (only
@@ -598,6 +787,11 @@ final class LiveEffectsController: ObservableObject {
                 UserDefaults.standard.set(s.strength, forKey: Self.key(kind, "strength"))
                 UserDefaults.standard.set(s.frequency, forKey: Self.key(kind, "frequency"))
                 if kind == .lowResolution { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
+                if kind == .connBreakdown { UserDefaults.standard.set(s.permanent, forKey: Self.key(kind, "permanent")) }
+            }
+            // Permanent breakdown ended: it still shows while the picture recovers.
+            if oldValue[.connBreakdown]?.permanentOn == true, settings[.connBreakdown]?.permanentOn != true {
+                watchRecovery(.connBreakdown)
             }
         }
     }
@@ -616,7 +810,8 @@ final class LiveEffectsController: ObservableObject {
                 min(max(d.object(forKey: Self.key(kind, name)) as? Double ?? 0.5, 0), 1)
             }
             s[kind] = LiveEffectSetting(enabled: false, strength: value("strength"), frequency: value("frequency"),
-                                        fluctuating: d.bool(forKey: Self.key(kind, "fluctuating")))
+                                        fluctuating: d.bool(forKey: Self.key(kind, "fluctuating")),
+                                        permanent: kind == .connBreakdown && d.bool(forKey: Self.key(kind, "permanent")))
         }
         settings = s
         processor.settings = s
@@ -636,7 +831,13 @@ final class LiveEffectsController: ObservableObject {
     }
 
     /// One burst of a "Schlechte Verbindung" effect now, also when it is not switched on.
+    /// "Verbindung bricht ein" with "Dauerhaft": starts the permanent breakdown, or ends it
+    /// (recovery in rungs) when it runs.
     func trigger(_ kind: LiveEffectKind) {
+        if kind == .connBreakdown, settings[kind]?.permanent == true {
+            toggle(kind)
+            return
+        }
         let duration = processor.trigger(kind)
         guard duration > 0 else { return }
         firing.insert(kind)
@@ -644,6 +845,23 @@ final class LiveEffectsController: ObservableObject {
         firingToken[kind] = token
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(duration + 0.15))
+            guard let self, self.firingToken[kind] == token else { return }
+            self.firing.remove(kind)
+        }
+    }
+
+    /// Keeps `kind` in `firing` while the processor still recovers from the permanent breakdown.
+    private func watchRecovery(_ kind: LiveEffectKind) {
+        firing.insert(kind)
+        let token = (firingToken[kind] ?? 0) + 1
+        firingToken[kind] = token
+        Task { @MainActor [weak self] in
+            // The processor sees the change with the next frame; a recovery takes a few seconds.
+            for _ in 0 ..< 240 {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.firingToken[kind] == token else { return }
+                if !self.processor.permanentBreakdownRunning || self.settings[kind]?.permanentOn == true { break }
+            }
             guard let self, self.firingToken[kind] == token else { return }
             self.firing.remove(kind)
         }
