@@ -5,6 +5,10 @@ struct LumixCamApp: App {
     /// `-designPreview`: shows only the exposure wheel design with sample values (no camera access).
     private static let designPreview = CommandLine.arguments.contains("-designPreview")
 
+    init() {
+        ShutterDisplay.prepareDefaults()
+    }
+
     var body: some Scene {
         WindowGroup("WebcamWizard") {
             if Self.designPreview {

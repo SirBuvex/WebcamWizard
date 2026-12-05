@@ -106,7 +106,7 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
   - Belichtungskorrektur.
 - **Einstellungen (⌘,):**
   - Erscheinungsbild: System, Hell oder Dunkel.
-  - Verschlusszeit als Winkel anzeigen, mit wählbarer Bildfrequenz.
+  - Verschlusszeit als Winkel anzeigen. Bildfrequenz „Automatisch“ (Standard: aus Winkel und Zeit der Kamera abgeleitet, sonst zuletzt abgeleiteter Wert oder 25 fps) oder fest wählbar.
 - **Bedienung ohne Maus und Bewegung:** Ein angeklicktes Rad lässt sich mit ← und → verstellen. VoiceOver kann die Räder bedienen. „Bewegung reduzieren“ aus den macOS-Einstellungen wird beachtet.
 
 ## Aufbau

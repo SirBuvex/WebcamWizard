@@ -635,6 +635,7 @@ final class AppModel: ObservableObject {
         connectionProblem = nil
         lastCommandError = nil
         settings = []
+        publishDerivedFPS()
         liveViewSizes = []
         frameDimensions = nil
         if source == .lumix {
@@ -1020,6 +1021,7 @@ final class AppModel: ObservableObject {
         if afArea != area { afArea = area }
         settings = result
         settingsRevision += 1
+        publishDerivedFPS()
         updateConversion() // photo style may have changed (e.g. V-Log ↔ ARRI LogC3)
     }
 
@@ -1107,6 +1109,26 @@ final class AppModel: ObservableObject {
         let fps = Double(angle) / 100 / 360 / t
         let nearest = ShutterDisplay.fpsChoices.min { abs($0 - fps) < abs($1 - fps) } ?? fps
         return abs(nearest - fps) / fps < 0.03 ? nearest : fps
+    }
+
+    /// Recording frame rate for "Automatisch": only while the camera works in angles (outside
+    /// that the GH7 reports a stale angle, e.g. 8.3 fps were derived in time mode) and only if
+    /// it is a common video rate.
+    var recordingFPS: Double? {
+        guard wheelData(.shutter).allowed.isEmpty, !wheelData(.shutterAngle).allowed.isEmpty,
+              let fps = cameraFPS, ShutterDisplay.fpsChoices.contains(fps) else { return nil }
+        return fps
+    }
+
+    /// Shares the derived frame rate with the settings window ("Automatisch") and keeps the
+    /// last one for when the camera is not in angle mode. Writes only on change.
+    private func publishDerivedFPS() {
+        let defaults = UserDefaults.standard
+        let now = recordingFPS ?? 0
+        if defaults.double(forKey: ShutterDisplay.derivedKey) != now { defaults.set(now, forKey: ShutterDisplay.derivedKey) }
+        if now > 0, defaults.double(forKey: ShutterDisplay.lastDerivedKey) != now {
+            defaults.set(now, forKey: ShutterDisplay.lastDerivedKey)
+        }
     }
 
     /// White balance modes that use a colour temperature (Panasonic "Farbtemp. 1–4").

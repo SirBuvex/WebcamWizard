@@ -989,6 +989,8 @@ struct ExposureWheelsPanel: View {
     var shutterAngle = WheelData(current: 0, allowed: [])
     /// Frame rate derived from the camera (angle and time), for converting angles to times.
     var cameraFPS: Double?
+    /// Recording frame rate for "Automatisch" (angle mode, common rate only).
+    var recordingFPS: Double?
     /// Changes whenever the camera values were re-read; the wheels then snap to the real values.
     var revision = 0
     /// Called once per snapped change, never during a drag.
@@ -1002,12 +1004,18 @@ struct ExposureWheelsPanel: View {
 
     private var palette: WheelPalette { .forScheme(colorScheme) }
     @AppStorage(ShutterDisplay.angleKey) private var shutterAsAngle = false
-    @AppStorage(ShutterDisplay.fpsKey) private var angleFPS = 25.0
-    private var shutterAngleFPS: Double? { shutterAsAngle ? angleFPS : nil }
+    @AppStorage(ShutterDisplay.fpsKey) private var angleFPS = ShutterDisplay.fallbackFPS
+    @AppStorage(ShutterDisplay.autoKey) private var angleFPSAuto = true
+    @AppStorage(ShutterDisplay.lastDerivedKey) private var lastDerivedFPS = 0.0
+    /// Frame rate from the settings ("Automatisch" or a fixed rate).
+    private var displayFPS: Double {
+        ShutterDisplay.resolve(auto: angleFPSAuto, manual: angleFPS, derived: recordingFPS, lastDerived: lastDerivedFPS).fps
+    }
+    private var shutterAngleFPS: Double? { shutterAsAngle ? displayFPS : nil }
 
     /// The camera is in angle mode: the top wheel sets the shutter angle.
     private var angleMode: Bool { shutter.allowed.isEmpty && !shutterAngle.allowed.isEmpty }
-    private var fpsForAngles: Double { cameraFPS ?? angleFPS }
+    private var fpsForAngles: Double { cameraFPS ?? displayFPS }
     private var shutterSetting: LumixSetting { angleMode ? .shutterAngle : .shutter }
     private var shutterData: WheelData { angleMode ? shutterAngle : shutter }
 
