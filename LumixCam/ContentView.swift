@@ -27,6 +27,7 @@ struct ContentView: View {
 struct PreviewView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var preview: PreviewState
+    @EnvironmentObject var webcam: WebcamController
 
     var body: some View {
         ZStack {
@@ -34,13 +35,14 @@ struct PreviewView: View {
             if let output = preview.output {
                 // With AF OFF there is no active AF area, so no frame. A click turns AF back on
                 // and puts the AF area there.
-                OutputFramePreview(frame: output, afArea: model.showAFArea && !model.afOff && !model.demoPlaying ? model.afArea : nil,
-                                   onTap: { x, y in Task { await model.moveAFArea(x: x, y: y) } },
+                OutputFramePreview(frame: output,
+                                   afArea: model.source == .lumix && model.showAFArea && !model.afOff && !model.demoPlaying && !model.freezeActive ? model.afArea : nil,
+                                   onTap: model.freezeActive ? nil : { x, y in model.previewTapped(x: x, y: y) },
                                    mirror: model.mirror)
                     .padding(12)
             } else {
                 VStack(spacing: 8) {
-                    if model.liveViewStarting {
+                    if model.source == .lumix && model.liveViewStarting {
                         ProgressView().controlSize(.large)
                     } else {
                         Image(systemName: "camera").font(.system(size: 40))
@@ -51,6 +53,44 @@ struct PreviewView: View {
                 .foregroundStyle(.secondary)
                 .padding()
             }
+        }
+        .overlay {
+            if model.freezeActive {
+                // Unmistakable: the stream shows a freeze, not the live picture.
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(Color.cyan, lineWidth: 5)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .top) {
+            if model.freezeActive {
+                Label(model.activeFreezeIsLoop ? "FREEZE – Schleife wird gesendet" : "FREEZE – Standbild wird gesendet", systemImage: "snowflake")
+                    .font(.headline)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.cyan, in: Capsule())
+                    .foregroundStyle(.black)
+                    .padding(.top, 14)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            // While frozen: the real live picture, small, so you see what happens meanwhile.
+            if model.freezeActive, let live = preview.image {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Live (nicht gesendet)").font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                    Image(decorative: live, scale: 1)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .scaleEffect(x: model.mirror ? -1 : 1, y: 1)
+                        .frame(width: 200)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+                .padding(6)
+                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                .padding(18)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            FreezeButton().padding(14)
         }
         .overlay(alignment: .topLeading) {
             if model.demoPlaying {
@@ -63,9 +103,9 @@ struct PreviewView: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if model.liveViewOn, let image = preview.image {
-                Text(String(format: "Kamera %d×%d  ·  %.0f fps  ·  Ausgabe %@", image.width, image.height, preview.fps,
-                            outputLabel))
+            if (model.source == .lumix ? model.liveViewOn : webcam.isRunning), let image = preview.image {
+                Text(String(format: "%@ %d×%d  ·  %.0f fps  ·  Ausgabe %@", model.source == .lumix ? "Lumix" : "Webcam",
+                            image.width, image.height, preview.fps, outputLabel))
                     .font(.caption.monospacedDigit())
                     .padding(6)
                     .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
@@ -85,6 +125,9 @@ struct PreviewView: View {
     }
 
     private var placeholderText: String {
+        if model.source.webcamID != nil {
+            return webcam.status.isEmpty ? "Webcam startet …" : webcam.status
+        }
         if model.cameraName == nil { return "Kamera per USB anschließen und USB-Modus „PC(Tether)“ wählen" }
         if model.liveViewStarting { return "Live View startet …" }
         if let problem = model.connectionProblem { return problem }
@@ -264,52 +307,125 @@ struct SettingsPanel: View {
 
     @State private var showLUTBrowser = false
 
-    private var statusColor: Color {
-        if model.cameraName == nil { return .secondary }
-        return model.connectionProblem == nil ? .green : .orange
-    }
-
     var body: some View {
         Form {
-            Section("Kamera") {
-                LabeledContent("Status") {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Label(model.cameraName ?? "Nicht verbunden",
-                              systemImage: model.cameraName == nil ? "circle" : "circle.fill")
-                            .foregroundStyle(statusColor)
-                        if let problem = model.connectionProblem {
-                            Text(problem).font(.caption).foregroundStyle(.orange)
-                        }
-                    }
-                }
-                Button {
-                    model.reconnect()
-                } label: {
-                    Label("Neu verbinden", systemImage: "arrow.triangle.2.circlepath")
-                }
-                .help("Sitzung mit der Kamera schließen und neu öffnen")
-                Toggle("Live View", isOn: Binding(
-                    get: { model.liveViewOn },
-                    set: { on in Task { await model.setLiveView(on) } }
-                ))
-                .disabled(model.cameraName == nil || model.changingSize)
-                if !model.liveViewSizes.isEmpty {
-                    Picker("Live-View-Größe", selection: Binding<LiveViewSize?>(
-                        get: { model.currentLiveViewSize.flatMap { cur in model.liveViewSizes.first { $0 == cur } } },
-                        set: { if let s = $0 { Task { await model.selectLiveViewSize(s) } } }
+            Section("Quelle") { SourceSection() }
+
+            Section("Ausgabe – Seitenverhältnis") { OutputFormatControls() }
+
+            Section("Passe-partout") { PassepartoutControls() }
+
+            Section {
+                FreezeSection()
+            } header: {
+                Text("Freeze & Galerie")
+            }
+
+            if model.source == .lumix {
+                lumixSections
+            } else {
+                Section("Webcam-Einstellungen") { WebcamControlsView() }
+            }
+            Section {
+                if model.source == .lumix, let style = model.photoStyle, !style.allowed.isEmpty {
+                    Picker("Bildstil der Kamera", selection: Binding(
+                        get: { style.current },
+                        set: { v in Task { await model.set(.photoStyle, to: v) } }
                     )) {
-                        if model.currentLiveViewSize.flatMap({ cur in model.liveViewSizes.first { $0 == cur } }) == nil {
-                            Text("–").tag(LiveViewSize?.none)
+                        if !style.allowed.contains(style.current) {
+                            Text(LumixSetting.photoStyle.format(style.current)).tag(style.current)
                         }
-                        ForEach(model.liveViewSizes, id: \.self) { s in
-                            Text("\(s.width)×\(s.height) @ \(s.frequency) fps").tag(LiveViewSize?.some(s))
+                        ForEach(style.allowed, id: \.self) { v in
+                            Text(LumixSetting.photoStyle.format(v)).tag(v)
                         }
                     }
-                    .disabled(model.changingSize)
+                    .help("Farbraum, den die Kamera liefert, z. B. V-Log oder ARRI LogC3. Wird direkt an der Kamera umgestellt.")
+                    Picker("Ausgabeprofil", selection: $model.outputProfile) {
+                        ForEach(AppModel.OutputProfile.allCases) { Text($0.label).tag($0) }
+                    }
+                    .help("Rec.709: Liefert die Kamera V-Log oder ARRI LogC3, wandelt die App das Bild automatisch in ein normales Rec.709-Bild um. Eine geladene LUT wirkt danach zusätzlich als Look.")
+                    if let profile = model.activeConversion {
+                        Label("Wandle \(profile.name) → Rec.709 um", systemImage: "checkmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if model.cameraSendsLog && model.activeConversion == nil && (model.adjustments.lut == nil || !model.adjustments.enabled) {
+                        Label("Die Kamera liefert ein Log-Bild (\(LumixSetting.photoStyle.format(style.current))). Für ein normales Bild „Ausgabeprofil: Rec.709“ wählen oder eine passende LUT laden.",
+                              systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                Toggle("Spiegeln (auch für Zoom/Teams)", isOn: $model.mirror)
-                    .help("Spiegelt Vorschau und das Bild, das andere in Videocalls sehen. Zoom und FaceTime spiegeln deine eigene Ansicht ohnehin.")
-                OutputFormatControls()
+                Toggle("Bildanpassung aktiv", isOn: $model.adjustments.enabled)
+                Group {
+                    AdjustmentSlider(title: "Kontrast", value: $model.adjustments.contrast, range: 0.5 ... 1.5, neutral: 1,
+                                     format: { String(format: "%+.0f %%", ($0 - 1) * 100) })
+                    AdjustmentSlider(title: "Helligkeit", value: $model.adjustments.brightness, range: -0.3 ... 0.3, neutral: 0,
+                                     format: { String(format: "%+.0f %%", $0 / 0.3 * 100) })
+                    AdjustmentSlider(title: "Sättigung", value: $model.adjustments.saturation, range: 0 ... 2, neutral: 1,
+                                     format: { String(format: "%+.0f %%", ($0 - 1) * 100) })
+                    LabeledContent("LUT") {
+                        HStack {
+                            Text(model.lutName ?? "Keine")
+                                .foregroundStyle(model.lutName == nil ? .secondary : .primary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Button("Durchsuchen …") { showLUTBrowser = true }
+                            if model.lutName != nil {
+                                Button { model.removeLUT() } label: { Image(systemName: "xmark.circle.fill") }
+                                    .buttonStyle(.borderless)
+                                    .help("LUT entfernen")
+                            }
+                        }
+                    }
+                    if model.lutName != nil {
+                        AdjustmentSlider(title: "LUT-Stärke", value: $model.adjustments.lutIntensity, range: 0 ... 1, neutral: 1,
+                                         format: { String(format: "%.0f %%", $0 * 100) })
+                    }
+                }
+                .disabled(!model.adjustments.enabled)
+            } header: {
+                HStack {
+                    Text("Bild")
+                    Spacer()
+                    Button("Zurücksetzen") { model.resetAdjustments() }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                        .help("Kontrast, Helligkeit und Sättigung auf neutral; die LUT bleibt geladen")
+                }
+            } footer: {
+                Text("Wirkt auf Vorschau und virtuelle Kamera. LUTs im Format .cube (3D), z. B. eine V-Log→Rec.709-LUT, wenn die Kamera in Log aufnimmt.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Virtuelle Kamera") {
+                LabeledContent("Verbindung") {
+                    Text(model.sinkConnected ? "Aktiv – „\(LumixCamShared.deviceName)“" : "Nicht installiert oder nicht aktiv")
+                        .foregroundStyle(model.sinkConnected ? Color.green : Color.secondary)
+                }
+                if !model.sinkConnected {
+                    Text("Ohne virtuelle Kamera sehen Zoom, Teams und FaceTime „\(LumixCamShared.deviceName)“ nicht. Zum Installieren braucht die App eine Signierung mit einem bezahlten Apple-Developer-Account (siehe README).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if !installer.status.isEmpty {
+                    Text(installer.status).font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Installieren") { installer.activate() }
+                    Button("Entfernen") { installer.deactivate() }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $showLUTBrowser) {
+            LUTBrowser(library: model.lutLibrary).environmentObject(model)
+        }
+    }
+
+    @ViewBuilder private var lumixSections: some View {
+            Section("Lumix – Fokus & Anzeige") {
                 HStack {
                     Button("Autofokus auslösen") { Task { await model.autofocus() } }
                     Spacer()
@@ -437,102 +553,6 @@ struct SettingsPanel: View {
                 }
             }
 
-            Section {
-                if let style = model.photoStyle, !style.allowed.isEmpty {
-                    Picker("Bildstil der Kamera", selection: Binding(
-                        get: { style.current },
-                        set: { v in Task { await model.set(.photoStyle, to: v) } }
-                    )) {
-                        if !style.allowed.contains(style.current) {
-                            Text(LumixSetting.photoStyle.format(style.current)).tag(style.current)
-                        }
-                        ForEach(style.allowed, id: \.self) { v in
-                            Text(LumixSetting.photoStyle.format(v)).tag(v)
-                        }
-                    }
-                    .help("Farbraum, den die Kamera liefert, z. B. V-Log oder ARRI LogC3. Wird direkt an der Kamera umgestellt.")
-                    Picker("Ausgabeprofil", selection: $model.outputProfile) {
-                        ForEach(AppModel.OutputProfile.allCases) { Text($0.label).tag($0) }
-                    }
-                    .help("Rec.709: Liefert die Kamera V-Log oder ARRI LogC3, wandelt die App das Bild automatisch in ein normales Rec.709-Bild um. Eine geladene LUT wirkt danach zusätzlich als Look.")
-                    if let profile = model.activeConversion {
-                        Label("Wandle \(profile.name) → Rec.709 um", systemImage: "checkmark.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if model.cameraSendsLog && model.activeConversion == nil && (model.adjustments.lut == nil || !model.adjustments.enabled) {
-                        Label("Die Kamera liefert ein Log-Bild (\(LumixSetting.photoStyle.format(style.current))). Für ein normales Bild „Ausgabeprofil: Rec.709“ wählen oder eine passende LUT laden.",
-                              systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Toggle("Bildanpassung aktiv", isOn: $model.adjustments.enabled)
-                Group {
-                    AdjustmentSlider(title: "Kontrast", value: $model.adjustments.contrast, range: 0.5 ... 1.5, neutral: 1,
-                                     format: { String(format: "%+.0f %%", ($0 - 1) * 100) })
-                    AdjustmentSlider(title: "Helligkeit", value: $model.adjustments.brightness, range: -0.3 ... 0.3, neutral: 0,
-                                     format: { String(format: "%+.0f %%", $0 / 0.3 * 100) })
-                    AdjustmentSlider(title: "Sättigung", value: $model.adjustments.saturation, range: 0 ... 2, neutral: 1,
-                                     format: { String(format: "%+.0f %%", ($0 - 1) * 100) })
-                    LabeledContent("LUT") {
-                        HStack {
-                            Text(model.lutName ?? "Keine")
-                                .foregroundStyle(model.lutName == nil ? .secondary : .primary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            Button("Durchsuchen …") { showLUTBrowser = true }
-                            if model.lutName != nil {
-                                Button { model.removeLUT() } label: { Image(systemName: "xmark.circle.fill") }
-                                    .buttonStyle(.borderless)
-                                    .help("LUT entfernen")
-                            }
-                        }
-                    }
-                    if model.lutName != nil {
-                        AdjustmentSlider(title: "LUT-Stärke", value: $model.adjustments.lutIntensity, range: 0 ... 1, neutral: 1,
-                                         format: { String(format: "%.0f %%", $0 * 100) })
-                    }
-                }
-                .disabled(!model.adjustments.enabled)
-            } header: {
-                HStack {
-                    Text("Bild")
-                    Spacer()
-                    Button("Zurücksetzen") { model.resetAdjustments() }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                        .help("Kontrast, Helligkeit und Sättigung auf neutral; die LUT bleibt geladen")
-                }
-            } footer: {
-                Text("Wirkt auf Vorschau und virtuelle Kamera. LUTs im Format .cube (3D), z. B. eine V-Log→Rec.709-LUT, wenn die Kamera in Log aufnimmt.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Virtuelle Kamera") {
-                LabeledContent("Verbindung") {
-                    Text(model.sinkConnected ? "Aktiv – „\(LumixCamShared.deviceName)“" : "Nicht installiert oder nicht aktiv")
-                        .foregroundStyle(model.sinkConnected ? Color.green : Color.secondary)
-                }
-                if !model.sinkConnected {
-                    Text("Ohne virtuelle Kamera sehen Zoom, Teams und FaceTime „\(LumixCamShared.deviceName)“ nicht. Zum Installieren braucht die App eine Signierung mit einem bezahlten Apple-Developer-Account (siehe README).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if !installer.status.isEmpty {
-                    Text(installer.status).font(.caption).foregroundStyle(.secondary)
-                }
-                HStack {
-                    Button("Installieren") { installer.activate() }
-                    Button("Entfernen") { installer.deactivate() }
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .sheet(isPresented: $showLUTBrowser) {
-            LUTBrowser(library: model.lutLibrary).environmentObject(model)
-        }
     }
 }
 
@@ -740,45 +760,6 @@ struct OutputFormatControls: View {
         }
         .pickerStyle(.segmented)
         .help("Füllen: Das Format wird ganz ausgefüllt, was übersteht, wird abgeschnitten. Ganzes Bild: Das ganze Kamerabild ist zu sehen, mit schwarzen Rändern. Mit Passe-partout gilt das für das Fenster innerhalb der Balken.")
-        Toggle("Passe-partout", isOn: $model.passepartout)
-            .help("Schwarze Balken blenden im Kamerabild ein Fenster im Passe-partout-Format ein (z. B. 16:9 in einer 4:3-Kamera). Format und Name der Kamera bleiben dabei gleich. Ein- und Ausschalten wirkt sofort und animiert, auch während die Kamera genutzt wird.")
-        Picker("Passe-partout-Format", selection: $model.passepartoutFormat) {
-            ForEach(LumixCamShared.presets) { p in
-                Text(p.label).tag(p.label)
-            }
-            Section(LumixCamShared.CustomSlot.groupTitle) {
-                ForEach(LumixCamShared.CustomSlot.allCases) { slot in
-                    Text(slot.displayName + (model.slotConfig(slot).map { "  (\($0.label))" } ?? "")).tag(slot.key)
-                }
-            }
-            Divider()
-            Text("Eigenes …").tag(AppModel.passepartoutCustomKey)
-        }
-        .help("Seitenverhältnis des sichtbaren Fensters. „Eigenes …“: beliebiges Verhältnis, auch extrem (z. B. 10:1, 1:8). Lässt sich auch bei ausgeschaltetem Passe-partout vorbereiten; das Häkchen blendet die Balken dann animiert ein. Gleich wie das Kameraformat: keine Balken.")
-        if model.passepartoutFormat == AppModel.passepartoutCustomKey {
-            LabeledContent {
-                HStack(spacing: 4) {
-                    TextField("Breite", value: $model.passepartoutCustomWidth, format: Self.numberFormat)
-                        .frame(width: 64)
-                        .multilineTextAlignment(.trailing)
-                    Text(":")
-                    TextField("Höhe", value: $model.passepartoutCustomHeight, format: Self.numberFormat)
-                        .frame(width: 64)
-                }
-                .textFieldStyle(.roundedBorder)
-                .labelsHidden()
-            } label: {
-                Text("Eigenes Passe-partout")
-                Text("Breite : Höhe")
-            }
-            .help("Beliebiges positives Verhältnis, z. B. 10:1, 1:8, 32:9 oder 2.76:1. Keine Grenzen wie beim Kameraformat – das Passe-partout ist nur ein Fenster im Bild (mindestens 2 Pixel). Mit ⏎ übernehmen.")
-            if !model.passepartoutCustomValid {
-                Text("Ungültige Eingabe (Breite und Höhe müssen größer als 0 sein) – es bleibt \(model.passepartoutLabel).")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            }
-        }
-        TransitionControls()
         Label(model.passepartout
               ? "In der Videocall-App die Kamera „\(model.outputCameraName)“ wählen: \(model.outputRatioLabel)\(model.passepartoutSetting != nil ? " mit Balken für \(model.passepartoutLabel)" : " (Passe-partout gleich dem Kameraformat: keine Balken)"). Balken und Passe-partout-Format ändern sich darin live; ein anderes Kameraformat gilt erst für neu geöffnete Kameras."
               : "In der Videocall-App die Kamera „\(model.outputCameraName)“ wählen. Ein Wechsel gilt nur für neu geöffnete Kameras: Eine Kamera, die gerade genutzt wird, bleibt unverändert, bis die App sie schließt.",
@@ -835,5 +816,54 @@ struct OutputFormatControls: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Passe-partout on/off, its format and the transition of its bars.
+struct PassepartoutControls: View {
+    @EnvironmentObject var model: AppModel
+
+    private static let numberFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0 ... 2)).grouping(.never)
+
+    var body: some View {
+        Toggle("Passe-partout", isOn: $model.passepartout)
+            .help("Schwarze Balken blenden im Kamerabild ein Fenster im Passe-partout-Format ein (z. B. 16:9 in einer 4:3-Kamera). Format und Name der Kamera bleiben dabei gleich. Ein- und Ausschalten wirkt sofort und animiert, auch während die Kamera genutzt wird.")
+        Picker("Passe-partout-Format", selection: $model.passepartoutFormat) {
+            ForEach(LumixCamShared.presets) { p in
+                Text(p.label).tag(p.label)
+            }
+            Section(LumixCamShared.CustomSlot.groupTitle) {
+                ForEach(LumixCamShared.CustomSlot.allCases) { slot in
+                    Text(slot.displayName + (model.slotConfig(slot).map { "  (\($0.label))" } ?? "")).tag(slot.key)
+                }
+            }
+            Divider()
+            Text("Eigenes …").tag(AppModel.passepartoutCustomKey)
+        }
+        .help("Seitenverhältnis des sichtbaren Fensters. „Eigenes …“: beliebiges Verhältnis, auch extrem (z. B. 10:1, 1:8). Lässt sich auch bei ausgeschaltetem Passe-partout vorbereiten; das Häkchen blendet die Balken dann animiert ein. Gleich wie das Kameraformat: keine Balken.")
+        if model.passepartoutFormat == AppModel.passepartoutCustomKey {
+            LabeledContent {
+                HStack(spacing: 4) {
+                    TextField("Breite", value: $model.passepartoutCustomWidth, format: Self.numberFormat)
+                        .frame(width: 64)
+                        .multilineTextAlignment(.trailing)
+                    Text(":")
+                    TextField("Höhe", value: $model.passepartoutCustomHeight, format: Self.numberFormat)
+                        .frame(width: 64)
+                }
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+            } label: {
+                Text("Eigenes Passe-partout")
+                Text("Breite : Höhe")
+            }
+            .help("Beliebiges positives Verhältnis, z. B. 10:1, 1:8, 32:9 oder 2.76:1. Keine Grenzen wie beim Kameraformat – das Passe-partout ist nur ein Fenster im Bild (mindestens 2 Pixel). Mit ⏎ übernehmen.")
+            if !model.passepartoutCustomValid {
+                Text("Ungültige Eingabe (Breite und Höhe müssen größer als 0 sein) – es bleibt \(model.passepartoutLabel).")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        TransitionControls()
     }
 }
