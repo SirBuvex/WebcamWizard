@@ -12,7 +12,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
     // Raw values are stored in the settings ("freezeTransitionKind"); keep them.
     case cut, crossfade, dip
     case swipe, zoomThrough, twirl, pixelate
-    case glitch, flash, shatter, vhsRewind
+    case glitch, flash, shatter, vhsRewind, badSignal
     var id: String { rawValue }
 
     var label: String {
@@ -28,6 +28,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .flash: "Lichtblitz"
         case .shatter: "Kacheln"
         case .vhsRewind: "VHS-Rücklauf"
+        case .badSignal: "Schlechter Empfang"
         }
     }
 
@@ -37,7 +38,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         switch self {
         case .cut, .crossfade, .dip: .standard
         case .swipe, .zoomThrough, .twirl, .pixelate: .dynamic
-        case .glitch, .flash, .shatter, .vhsRewind: .spectacular
+        case .glitch, .flash, .shatter, .vhsRewind, .badSignal: .spectacular
         }
     }
 
@@ -54,6 +55,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .flash: "Das alte Bild überstrahlt zu einem Weißblitz, aus dem das neue Bild auftaucht."
         case .shatter: "Das alte Bild zerfällt in Kacheln, die wegfliegen und das neue freilegen."
         case .vhsRewind: "Wie ein zurückspulendes Videoband: Bild rollt, Störstreifen, blasse Farben, „◀◀“."
+        case .badSignal: "Wie eine wackelige Videocall-Verbindung: Das Bild stockt und springt, zerfällt dann in grobe Blöcke und wird sauber zum neuen Bild."
         }
     }
 }
@@ -109,6 +111,7 @@ final class FreezeTransitionRenderer {
         case .flash: out = flash(a, b, rect, p)
         case .shatter: out = shatter(a, b, rect, p, seed: seed)
         case .vhsRewind: out = vhsRewind(a, b, rect, p, elapsed: elapsed, seed: seed)
+        case .badSignal: out = badSignal(a, b, rect, p, elapsed: elapsed, seed: seed)
         }
         return out.cropped(to: rect)
     }
@@ -190,7 +193,6 @@ final class FreezeTransitionRenderer {
     /// picture, a slight RGB split, scanlines and grain. No full-frame jumps between old and new
     /// picture and no inverted blocks: it disturbs, but does not strobe. Ends on the clean new picture.
     private func glitch(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double, elapsed: Double, seed: UInt64) -> CIImage {
-        let w = r.width, h = r.height
         let step = UInt64(max(elapsed, 0) * 15)
         var rng = SplitMix64(seed: seed ^ (step &* 0xD6E8_FEB8_6659_FD93))
         let attack = Self.smoothstep(0, 0.12, p), release = 1 - Self.smoothstep(0.7, 1, p)
@@ -199,34 +201,49 @@ final class FreezeTransitionRenderer {
         guard env > 0.02 else { return mixed }
         let other = p < 0.5 ? b : a
 
-        // Slight whole-frame jitter.
-        var out = mixed.clampedToExtent().transformed(by: CGAffineTransform(translationX: rng.signed() * w * 0.006 * env, y: 0)).cropped(to: r)
-
-        // Shifted line blocks; now and then one shows the other picture (a short sliver, not the frame).
-        let bands = 1 + Int(Double(5) * env * rng.unit())
-        for _ in 0 ..< bands {
-            let bh = h * (0.006 + 0.08 * rng.unit() * rng.unit())
-            let y = rng.unit() * (h - bh)
-            let dx = rng.signed() * w * 0.08 * env
-            let source = rng.unit() < 0.25 ? other : mixed
-            var band = source.clampedToExtent().transformed(by: CGAffineTransform(translationX: dx, y: 0))
-                .cropped(to: CGRect(x: 0, y: y, width: w, height: bh))
-            if rng.unit() < 0.2 * env {
-                band = Self.channels(band, r: rng.unit() < 0.5 ? 1 : 0, g: 1, b: rng.unit() < 0.5 ? 1 : 0)
-            }
-            out = band.composited(over: out)
-        }
-
-        // RGB split.
-        let off = w * (0.002 + 0.01 * env * (0.5 + 0.5 * rng.unit()))
-        out = Self.rgbSplit(out, r, dx: off, dy: h * 0.003 * env * rng.signed())
-
-        // Scanlines and grain.
-        out = Self.scanlines(r, alpha: 0.16 * env).composited(over: out)
-        out = Self.noise(r, alpha: 0.1 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 540))
-            .composited(over: out)
+        let out = Self.glitchLayer(mixed, other: other, r, env: env, rng: &rng)
         return out.cropped(to: r)
     }
+
+    /// Bad connection: first the picture stutters (hangs on an earlier frame, slips, tears),
+    /// then it breaks into coarse macroblocks while it changes to the new picture, finally the
+    /// blocks shrink and the clean new picture remains.
+    private func badSignal(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double, elapsed: Double, seed: UInt64) -> CIImage {
+        let step = UInt64(max(elapsed, 0) * 12)
+        var rng = SplitMix64(seed: seed ^ (step &* 0x9E37_79B9_7F4A_7C15))
+        // Phase 1 (stutter, old picture): hangs on the picture of an earlier step, slips and tears.
+        if p < 0.38 {
+            let k = Self.smoothstep(0, 0.3, p)
+            let current = a
+            if rng.unit() < 0.35 * k, let held = stutterHeld { return held.image }
+            var img = current
+            let roll = rng.unit()
+            if roll < 0.3 * k {
+                img = Self.slip(img, r, dy: r.height * (0.03 + 0.12 * rng.unit()) * (rng.unit() < 0.5 ? 1 : -1))
+            } else if roll < 0.55 * k, let held = stutterHeld {
+                img = Self.tear(new: img, old: held.image, r, at: r.height * (0.25 + 0.5 * rng.unit()))
+            }
+            if p > 0.22 {
+                img = Self.macroblocks(img, r, amount: Self.smoothstep(0.22, 0.38, p) * 0.35, block: r.width / 60, rng: &rng)
+            }
+            if stutterHeld?.step != step, rng.unit() < 0.5 { stutterHeld = (step, img) }
+            return img.cropped(to: r)
+        }
+        stutterHeld = nil
+        // Phase 2: coarse blocks; patches of the old picture hang on while the new one arrives.
+        let q = Self.clamp01((p - 0.38) / 0.62)
+        let decay = 1 - Self.smoothstep(0.55, 0.92, q)
+        let block = max(r.width / 48 * (0.4 + 0.6 * decay), 1)
+        let mix = Self.smoothstep(0.05, 0.6, q)
+        var base = Self.dissolve(a, b, Self.smoothstep(0.1, 0.35, q))
+        if mix < 1 {
+            base = Self.blockMix(b, base, r, keep: mix, block: block * 2, rng: &rng)
+        }
+        guard decay > 0.01 else { return b }
+        return Self.macroblocks(base, r, amount: 0.15 + 0.6 * decay, block: block, rng: &rng).cropped(to: r)
+    }
+
+    private var stutterHeld: (step: UInt64, image: CIImage)?
 
     /// Overexpose into white, the new picture emerges from the flash.
     private func flash(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double) -> CIImage {
@@ -356,6 +373,97 @@ final class FreezeTransitionRenderer {
     }
 
     // MARK: Building blocks
+
+    /// Glitch disturbances on top of `base`: slight jitter, shifted line blocks (a few showing
+    /// `other`), a few channel-tinted blocks, RGB split, scanlines, grain. `env` 0 … 1.
+    static func glitchLayer(_ base: CIImage, other: CIImage, _ r: CGRect, env: Double, rng: inout SplitMix64) -> CIImage {
+        let w = r.width, h = r.height
+        var out = base.clampedToExtent().transformed(by: CGAffineTransform(translationX: rng.signed() * w * 0.006 * env, y: 0)).cropped(to: r)
+        let bands = 1 + Int(Double(5) * env * rng.unit())
+        for _ in 0 ..< bands {
+            let bh = h * (0.006 + 0.08 * rng.unit() * rng.unit())
+            let y = rng.unit() * (h - bh)
+            let dx = rng.signed() * w * 0.08 * env
+            let source = rng.unit() < 0.25 ? other : base
+            var band = source.clampedToExtent().transformed(by: CGAffineTransform(translationX: dx, y: 0))
+                .cropped(to: CGRect(x: 0, y: y, width: w, height: bh))
+            if rng.unit() < 0.2 * env {
+                band = channels(band, r: rng.unit() < 0.5 ? 1 : 0, g: 1, b: rng.unit() < 0.5 ? 1 : 0)
+            }
+            out = band.composited(over: out)
+        }
+        let off = w * (0.002 + 0.01 * env * (0.5 + 0.5 * rng.unit()))
+        out = rgbSplit(out, r, dx: off, dy: h * 0.003 * env * rng.signed())
+        out = scanlines(r, alpha: 0.16 * env).composited(over: out)
+        out = noise(r, alpha: 0.1 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 540))
+            .composited(over: out)
+        return out.cropped(to: r)
+    }
+
+    /// Picture slipped vertically (wraps around, like a lost frame sync).
+    static func slip(_ img: CIImage, _ r: CGRect, dy: CGFloat) -> CIImage {
+        let d = dy.truncatingRemainder(dividingBy: r.height)
+        let shifted = img.transformed(by: CGAffineTransform(translationX: 0, y: d))
+        let wrapped = img.transformed(by: CGAffineTransform(translationX: 0, y: d > 0 ? d - r.height : d + r.height))
+        return shifted.composited(over: wrapped).cropped(to: r)
+    }
+
+    /// Torn frame: above `at` (CI y, from the bottom) the old picture, below the new one.
+    static func tear(new: CIImage, old: CIImage, _ r: CGRect, at y: CGFloat) -> CIImage {
+        old.cropped(to: CGRect(x: r.minX, y: y, width: r.width, height: r.maxY - y)).composited(over: new).cropped(to: r)
+    }
+
+    /// Random block mask on a grid of `block` pixels: white where a block is "on" (share `share`).
+    static func blockMask(_ r: CGRect, block: CGFloat, share: Double, rng: inout SplitMix64) -> CIImage {
+        let offset = CGPoint(x: (rng.unit() * 2000).rounded(), y: (rng.unit() * 2000).rounded())
+        let k = 1 / max(share, 0.0001)
+        let cut = -(1 - share) * k
+        let v = CIVector(x: k, y: 0, z: 0, w: 0)
+        return randomField.transformed(by: CGAffineTransform(translationX: offset.x, y: offset.y))
+            .samplingNearest()
+            .transformed(by: CGAffineTransform(scaleX: max(block, 1), y: max(block, 1)))
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": v, "inputGVector": v, "inputBVector": v, "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: cut, y: cut, z: cut, w: 1),
+            ])
+            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.0001])
+            .cropped(to: r)
+    }
+
+    /// Shows `fresh` in a random share `keep` of the blocks and `stale` elsewhere (hanging patches).
+    static func blockMix(_ fresh: CIImage, _ stale: CIImage, _ r: CGRect, keep: Double, block: CGFloat, rng: inout SplitMix64) -> CIImage {
+        if keep >= 1 { return fresh }
+        let mask = blockMask(r, block: block, share: clamp01(keep), rng: &rng)
+        return fresh.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: stale, kCIInputMaskImageKey: mask])
+            .cropped(to: r)
+    }
+
+    /// Compression breakdown: a share `amount` of the picture turns into flat macroblocks
+    /// (two block sizes), some with a green/magenta colour error, some slightly displaced.
+    static func macroblocks(_ img: CIImage, _ r: CGRect, amount: Double, block: CGFloat, rng: inout SplitMix64) -> CIImage {
+        guard amount > 0.01 else { return img }
+        let b = max(block.rounded(), 2)
+        let center = CIVector(x: r.minX, y: r.minY)
+        let coarse = img.clampedToExtent().applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: center, kCIInputScaleKey: b * 2])
+            .cropped(to: r)
+        let fine = img.clampedToExtent().applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: center, kCIInputScaleKey: b])
+            .cropped(to: r)
+        var out = blockMix(fine, img, r, keep: min(1, amount * 0.9), block: b * 2, rng: &rng)
+        out = blockMix(coarse, out, r, keep: min(1, amount * 0.55), block: b * 4, rng: &rng)
+        // Colour errors in a few blocks.
+        let tint = coarse.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: 0.6, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1.0, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: 0.6, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            "inputBiasVector": rng.unit() < 0.5 ? CIVector(x: 0, y: 0.08, z: 0, w: 0) : CIVector(x: 0.1, y: -0.03, z: 0.1, w: 0),
+        ])
+        out = blockMix(tint, out, r, keep: min(1, amount * 0.06), block: b * 2, rng: &rng)
+        // Displaced blocks (motion vectors gone wrong).
+        let moved = img.clampedToExtent().transformed(by: CGAffineTransform(translationX: b * CGFloat(rng.signed() * 3).rounded(),
+                                                                            y: b * CGFloat(rng.signed() * 2).rounded()))
+            .applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: center, kCIInputScaleKey: b]).cropped(to: r)
+        out = blockMix(moved, out, r, keep: min(1, amount * 0.15), block: b * 3, rng: &rng)
+        return out.cropped(to: r)
+    }
 
     static func clamp01(_ x: Double) -> Double { min(max(x, 0), 1) }
     static func smooth(_ x: Double) -> Double { let t = clamp01(x); return t * t * (3 - 2 * t) }
