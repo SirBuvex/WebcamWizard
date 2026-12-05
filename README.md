@@ -52,7 +52,12 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
   Freeze. Beim Start der App sind alle aus (nur Stärke/Häufigkeit werden gespeichert). Solange einer an ist, zeigt die
   Vorschau oben links einen pinken Hinweis „EFFEKT AKTIV: …“.
   - **Galerie:** Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
-    „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Löschen … (in den Papierkorb).
+    „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
+    **Mehrfachauswahl** (ab 1.6.7): ⌘-Klick schaltet einen Freeze in die Auswahl, ⇧-Klick wählt einen Bereich, ⌘A alle
+    (Galerie muss den Fokus haben, sonst Knopf „Alle“); Esc oder ein einfacher Klick hebt die Auswahl auf – solange
+    etwas ausgewählt ist, sendet ein einfacher Klick nichts. Löschen mit Entf/⌫, dem Knopf unter der Galerie oder
+    Rechtsklick „X Freezes löschen …“; ab zwei Freezes kommt eine kurze Rückfrage. Wird der gerade gesendete Freeze
+    gelöscht, geht der Stream mit dem eingestellten Übergang zurück zu Live.
     Ablage: `~/Library/Application Support/com.lumixcam.LumixCam/Freezes/<ID>/` mit `info.json`, `thumb.jpg` und
     den Bildern als JPEG-Folge (`0000.jpg` …). JPEG-Folge statt HEVC/MOV, weil die Ping-Pong-Schleife jedes Bild
     direkt (auch rückwärts) braucht; die Lumix-JPEGs werden unverändert übernommen.

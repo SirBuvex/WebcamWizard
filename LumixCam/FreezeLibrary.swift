@@ -151,12 +151,21 @@ final class FreezeLibrary: ObservableObject {
 
     /// Moves the freeze to the Trash (recoverable from there).
     func delete(_ item: FreezeItem) {
-        do {
-            try FileManager.default.trashItem(at: Self.folder(item.id), resultingItemURL: nil)
-            items.removeAll { $0.id == item.id }
-        } catch {
-            onLog?("Löschen fehlgeschlagen: \(error.localizedDescription)")
+        delete([item])
+    }
+
+    /// Moves the freezes to the Trash (each on its own: one failure does not stop the others).
+    func delete(_ items: [FreezeItem]) {
+        var gone: Set<UUID> = []
+        for item in items {
+            do {
+                try FileManager.default.trashItem(at: Self.folder(item.id), resultingItemURL: nil)
+                gone.insert(item.id)
+            } catch {
+                onLog?("Löschen von „\(item.name)“ fehlgeschlagen: \(error.localizedDescription)")
+            }
         }
+        self.items.removeAll { gone.contains($0.id) }
     }
 
     func revealInFinder() {

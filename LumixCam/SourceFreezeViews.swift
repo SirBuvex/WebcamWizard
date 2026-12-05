@@ -152,7 +152,12 @@ struct FreezeSection: View {
 
     @State private var renaming: FreezeItem?
     @State private var newName = ""
-    @State private var deleting: FreezeItem?
+    /// Freezes waiting for the delete confirmation (only asked from two items on).
+    @State private var deleting: [FreezeItem] = []
+    /// Multiple selection in the gallery (⌘-click, ⇧-click, ⌘A); `anchor` for ⇧-click ranges.
+    @State private var selection: Set<UUID> = []
+    @State private var anchor: UUID?
+    @FocusState private var galleryFocused: Bool
 
     var body: some View {
         HStack {
@@ -201,12 +206,13 @@ struct FreezeSection: View {
                 Button("Umbenennen") { if let item = renaming { library.rename(item, to: newName) }; renaming = nil }
                 Button("Abbrechen", role: .cancel) { renaming = nil }
             }
-            .confirmationDialog("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-                Button("In den Papierkorb", role: .destructive) { if let item = deleting { model.deleteFreeze(item) }; deleting = nil }
-                Button("Abbrechen", role: .cancel) { deleting = nil }
+            .confirmationDialog("\(deleting.count) Freezes löschen?", isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
+                Button("In den Papierkorb", role: .destructive) { remove(deleting) }
+                Button("Abbrechen", role: .cancel) { deleting = [] }
             } message: {
-                Text("Der Freeze wird in den Papierkorb gelegt.")
+                Text("Die Freezes werden in den Papierkorb gelegt.")
             }
+            .onChange(of: library.items.map(\.id)) { _, ids in selection.formIntersection(ids) }
     }
 
     @ViewBuilder private var gallery: some View {
@@ -216,18 +222,38 @@ struct FreezeSection: View {
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 10)], spacing: 10) {
                 ForEach(library.items) { item in
-                    FreezeThumbnail(item: item, active: model.freezeActive && model.activeFreezeID == item.id)
-                        .onTapGesture { model.sendFreeze(item) }
-                        .contextMenu {
-                            Button("Senden") { model.sendFreeze(item) }
-                            Button("Umbenennen …") { newName = item.name; renaming = item }
-                            Divider()
-                            Button("Löschen …", role: .destructive) { deleting = item }
-                        }
-                        .help("Klick: an die virtuelle Kamera senden (mit dem Galerie-Übergang). Rechtsklick: umbenennen, löschen.")
+                    FreezeThumbnail(item: item, active: model.freezeActive && model.activeFreezeID == item.id,
+                                    selected: selection.contains(item.id))
+                        .onTapGesture { click(item) }
+                        .contextMenu { menu(for: item) }
+                        .help("Klick: senden (mit dem Galerie-Übergang). ⌘-Klick / ⇧-Klick: auswählen, ohne zu senden. Rechtsklick: umbenennen, löschen.")
                 }
             }
             .padding(.vertical, 4)
+            .focusable()
+            .focusEffectDisabled()
+            .focused($galleryFocused)
+            .onDeleteCommand { deleteRequested(selectedItems) }
+            .onKeyPress(characters: ["a"], phases: .down) { press in
+                guard press.modifiers.contains(.command) else { return .ignored }
+                selectAll()
+                return .handled
+            }
+            // ⌘A arrives as the Edit menu's "Select All" when the gallery has focus.
+            .onCommand(#selector(NSText.selectAll(_:))) { selectAll() }
+            .onExitCommand { clearSelection() }
+        }
+        if !selection.isEmpty {
+            HStack {
+                Text("\(selection.count) ausgewählt").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Alle") { selectAll() }.buttonStyle(.borderless).font(.caption)
+                Button("Auswahl aufheben") { clearSelection() }.buttonStyle(.borderless).font(.caption)
+                Button(role: .destructive) { deleteRequested(selectedItems) } label: {
+                    Label(selection.count == 1 ? "Löschen" : "\(selection.count) löschen", systemImage: "trash")
+                }
+                .help("Ausgewählte Freezes in den Papierkorb legen (Entf/⌫). Ab zwei Freezes wird kurz nachgefragt.")
+            }
         }
         HStack {
             if model.freezeActive {
@@ -237,6 +263,63 @@ struct FreezeSection: View {
             Button("Im Finder zeigen") { library.revealInFinder() }
                 .buttonStyle(.borderless).font(.caption)
         }
+    }
+
+    private var selectedItems: [FreezeItem] { library.items.filter { selection.contains($0.id) } }
+
+    /// Plain click sends – unless a selection exists: then it only clears the selection, so a
+    /// click meant for selecting can never send a freeze by accident. ⌘/⇧ only select.
+    private func click(_ item: FreezeItem) {
+        galleryFocused = true
+        let flags = NSEvent.modifierFlags
+        if flags.contains(.shift), let anchor, let from = library.items.firstIndex(where: { $0.id == anchor }),
+           let to = library.items.firstIndex(where: { $0.id == item.id }) {
+            selection.formUnion(library.items[min(from, to) ... max(from, to)].map(\.id))
+        } else if flags.contains(.command) || flags.contains(.shift) {
+            if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+            anchor = item.id
+        } else if !selection.isEmpty {
+            clearSelection()
+        } else {
+            model.sendFreeze(item)
+        }
+    }
+
+    @ViewBuilder private func menu(for item: FreezeItem) -> some View {
+        let group = selection.contains(item.id) && selection.count > 1 ? selectedItems : [item]
+        if group.count == 1 {
+            Button("Senden") { model.sendFreeze(item) }
+            Button("Umbenennen …") { newName = item.name; renaming = item }
+            Button("Auswählen") { selection.insert(item.id); anchor = item.id; galleryFocused = true }
+            Divider()
+            Button("Löschen", role: .destructive) { deleteRequested([item]) }
+        } else {
+            Button("Auswahl aufheben") { clearSelection() }
+            Divider()
+            Button("\(group.count) Freezes löschen …", role: .destructive) { deleteRequested(group) }
+        }
+    }
+
+    private func selectAll() {
+        selection = Set(library.items.map(\.id))
+        galleryFocused = true
+    }
+
+    private func clearSelection() {
+        selection = []
+        anchor = nil
+    }
+
+    /// One freeze goes straight to the Trash; from two on a short confirmation.
+    private func deleteRequested(_ items: [FreezeItem]) {
+        guard !items.isEmpty else { return }
+        if items.count >= 2 { deleting = items } else { remove(items) }
+    }
+
+    private func remove(_ items: [FreezeItem]) {
+        model.deleteFreezes(items)
+        selection.subtract(items.map(\.id))
+        deleting = []
     }
 }
 
@@ -313,6 +396,7 @@ struct LoopTurnControls: View {
 struct FreezeThumbnail: View {
     let item: FreezeItem
     let active: Bool
+    var selected = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -338,8 +422,21 @@ struct FreezeThumbnail: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(active ? Color.cyan : Color.secondary.opacity(0.3), lineWidth: active ? 3 : 1))
+            .overlay(alignment: .topLeading) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.accentColor)
+                        .shadow(radius: 2)
+                        .padding(4)
+                }
+            }
             Text(item.name).font(.caption2).lineLimit(2).truncationMode(.middle)
         }
+        .padding(selected ? 3 : 0)
+        .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
     }
 }

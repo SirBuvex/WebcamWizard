@@ -1542,8 +1542,16 @@ extension AppModel {
     }
 
     func deleteFreeze(_ item: FreezeItem) {
-        // The clip in use stays in memory until live; the file goes to the Trash.
-        freezes.delete(item)
+        deleteFreezes([item])
+    }
+
+    /// Moves freezes to the Trash. If the one being sent is among them, back to live first
+    /// (with the chosen transition; the clip stays in memory until the transition is done).
+    func deleteFreezes(_ items: [FreezeItem]) {
+        guard !items.isEmpty else { return }
+        if freezeActive, let id = activeFreezeID, items.contains(where: { $0.id == id }) { goLive() }
+        freezes.delete(items)
+        append(items.count == 1 ? "Freeze „\(items[0].name)“ in den Papierkorb gelegt" : "\(items.count) Freezes in den Papierkorb gelegt")
     }
 
     /// Click in the preview: Lumix AF area, or a webcam's focus/exposure point.
