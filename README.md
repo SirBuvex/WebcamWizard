@@ -61,10 +61,19 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
     **Schlechter Empfang** (Bild stockt und springt, zerfällt in Makroblöcke, dann sauber das neue Bild).
     Gruppe **Schlechte Verbindung** (ab 1.6.8, nach echten Videocall-Artefakten; jeder beginnt mit einem kurzen
     Hänger und endet sauber im neuen Bild; ein gemeinsamer Regler „Stärke“ von subtil bis übertrieben):
-    **Framedrops** (stockende, sich fangende Bildrate), **Neuaufbau zeilenweise**, **Neuaufbau in Blöcken**
-    (teils mit Farbfehlern), **Unscharf, dann schärfer** (niedrige Auflösung, stufenweise scharf), **Datamosh**
-    (Bewegung verschmiert das alte Bild bis zum Keyframe) und **Teilbereiche eingefroren**. Kontaktbögen unter
-    `docs/freeze-fx-*.png`.
+    **Framedrops** (stockende, sich fangende Bildrate), **Neuaufbau zeilenweise**, **Neuaufbau in Blöcken**,
+    **Unscharf, dann schärfer** (niedrige Auflösung, stufenweise scharf), **Datamosh**
+    (Bewegung verschmiert das alte Bild bis zum Keyframe), **Teilbereiche eingefroren** und (ab 1.6.12)
+    **Netz erholt sich**. Kontaktbögen unter `docs/freeze-fx-*.png`.
+    Ab 1.6.12 realistischer nach `docs/verbindung-design.md` (Recherche zu Zoom, Teams, Discord und WebRTC):
+    **Neuaufbau in Blöcken** zeigt nach dem Hänger den Keyframe Slice für Slice – Läufe von Makroblöcken auf dem
+    16-Zeilen-Raster der Sendestufe, grob von oben nach unten, einzelne Slices kommen verspätet, der Rest bleibt
+    eingefroren (keine bunten Blöcke mehr). Das neue Bild ist dabei klein und echt JPEG-komprimiert und wird in ein
+    bis zwei Stufen scharf. **Netz erholt sich**: Hänger, Keyframe in niedriger Stufe (oft als Slices), Qualität
+    steigt, dann sichtbare Auflösungssprünge bis zur vollen Schärfe; am besten mit 2–3 s Dauer. Jeder Übergang
+    der Gruppe läuft jedes Mal anders (Zufalls-Seed: Tempo ±25 %, Länge des Hängers, Stufen, Slices, Anzahl
+    Streifen/Bereiche). Kontaktbögen: `docs/neuaufbau-bloecke-neu.png`, `docs/erholung-uebergang.png`,
+    `docs/verbindung-varianten.png`.
 - **Effekte** (ab 1.6.7, eigener Bereich in der Seitenleiste und Menü „Effekte“): Dauereffekte auf dem gesendeten
   Bild – **Schlechter Empfang** (⌥⌘1), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Einfrieren-Fake** (⌥⌘4, das
   Bild hängt zufällig kurz); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
@@ -76,12 +85,28 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
     zurück auf Live. Eingeschaltet kommen sie in zufälligen Abständen (Häufigkeit); zusätzlich löst der Blitz-Knopf
     bzw. das Kürzel sofort einen einzelnen Ausbruch aus, auch wenn der Effekt nicht an ist: **Framedrops** (⌃⌥⌘1),
     **Neuaufbau zeilenweise** (⌃⌥⌘2), **Neuaufbau in Blöcken** (⌃⌥⌘3), **Unscharf, dann schärfer** (⌃⌥⌘4),
-    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6). Die Stärke bestimmt Heftigkeit und Länge eines
-    Ausbruchs (0,6 s bei 0 % bis 2,5 s bei 100 %). ⌥⌘0 bricht laufende Ausbrüche sofort ab.
-  - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt –
-    weich und matschig, leichte Kompressionsblöcke, weniger Tonwerte und Farbe; Stärke ≈ 720p (0 %) bis ≈ 144p
-    (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Option **Schwankend**: die Auflösung wechselt in Stufen wie bei
-    einer adaptiven Bitrate (plötzlich schlechter, langsam wieder besser), Häufigkeit-Regler.
+    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6), **Verbindung bricht ein** (⌃⌥⌘7, ab 1.6.12). Die
+    Stärke bestimmt Heftigkeit und Länge eines Ausbruchs (0,6 s bei 0 % bis 2,5 s bei 100 %). ⌥⌘0 bricht laufende
+    Ausbrüche sofort ab.
+  - **Verbindung bricht ein** (ab 1.6.12, ⌃⌥⌘7 löst aus): ein ganzer Einbruch wie im echten Call – 3–6 kurze
+    Framedrops (2–5 Bilder) in unregelmäßigem Rhythmus, kurz stockende Bildrate, ein langer Hänger (20–45 Bilder),
+    dann kommt das Bild eine oder zwei Stufen kleiner (oft Slice für Slice) und fällt in harten Stufen weiter bis
+    etwa 360p (Stärke 0 %) bzw. 144p (100 %), mit vereinzelten Hängern; es bleibt eine Weile schlecht
+    (Qualität pumpt) und erholt sich in Stufen. Dauer etwa 10–18 s, jedes Mal anders (Anzahl und Länge der
+    Drops, Hänger, Stufenfolge, Tempo). Kontaktbögen: `docs/verbindung-bricht-ein.png`, `docs/verbindung-varianten.png`.
+  - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt;
+    Stärke ≈ 720p (0 %) bis ≈ 144p (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Ab 1.6.12 mit **echter
+    JPEG-Kompression**: das verkleinerte Bild wird je Frame mit der Qualität der Stufe kodiert (ImageIO über
+    `CIContext.jpegRepresentation`, 720p ≈ 0,6 … 144p ≈ 0,1), leicht entblockt wie H.264 und bilinear
+    hochskaliert – Blöcke in flachen Flächen, Ringe an Kanten, Farbbluten, Stufen in Verläufen, wachsige Haut.
+    Die Qualität flackert leicht und pumpt alle 1–3 s kurz, alle 3–6 s ein Hänger von 2–3 Bildern. Gemessen
+    (1080p, M-Mac): 2–9 ms pro Bild. **Einschalten:** erst bricht die Verbindung ein (Drops, Hänger, Stufen
+    herunter), dann bleibt die gewählte Auflösung. **Ausschalten:** das Bild erholt sich in Stufen (Qualität
+    steigt, Auflösungssprünge im Abstand von 0,6–1 s, etwa 3–4 s). **⌥⌘0 „Alle aus“ schaltet dagegen sofort
+    sauber** – es ist der Notschalter, wenn das Bild augenblicklich gut sein muss. Option **Schwankend**: die
+    Auflösung wechselt in Stufen wie bei einer adaptiven Bitrate (plötzlich schlechter, langsam wieder besser),
+    Häufigkeit-Regler. Kontaktbögen: `docs/schlechte-aufloesung-jpeg.png`, `docs/aufloesung-einschalten.png`,
+    `docs/erholung-ausschalten.png`.
     Kontaktbögen unter `docs/effekt-*.png`.
   - **Galerie:** Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
