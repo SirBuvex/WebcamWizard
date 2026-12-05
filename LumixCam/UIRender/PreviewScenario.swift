@@ -45,6 +45,11 @@ struct PreviewScenario {
         "Mit virtueller Kamera „\(LumixCamShared.deviceName)“ (Eingang) verbunden.",
         "Quelle: Webcam „\(webcamName)“ (1920×1080)",
     ])
+    /// Webcam „FaceTime HD-Kamera“ as source, still freeze going out, no Lumix.
+    static let webcamFreeze = PreviewScenario(source: .webcam, lumixConnected: false, freeze: .still, logLines: [
+        "Quelle: Webcam „\(webcamName)“ (1920×1080)",
+        "Freeze: Standbild (1920×1080) – gespeichert als „Standbild · 5.12.2026, 14:02“",
+    ])
     /// Nothing connected: no camera, virtual camera not active, empty gallery.
     static let nothingConnected = PreviewScenario(lumixConnected: false, sinkConnected: false, galleryCount: 0,
                                                   logLines: ["Suche Lumix-Kamera (USB-Modus „PC(Tether)“) …"])

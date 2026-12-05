@@ -69,7 +69,6 @@ struct MainWindowContent: View {
 /// One line on top of the window while the virtual camera is not active.
 struct VirtualCameraProblemBar: View {
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(SettingsTabKey.key) private var settingsTab = SettingsTabKey.output
 
     var body: some View {
         HStack(spacing: 8) {
@@ -80,7 +79,7 @@ struct VirtualCameraProblemBar: View {
                 .truncationMode(.tail)
             Spacer(minLength: 8)
             Button("Einstellungen …") {
-                settingsTab = SettingsTabKey.virtualCamera
+                SettingsTab.virtualCamera.select()
                 openSettings()
             }
             .help("Einstellungen › Virtuelle Kamera: Status, Installieren, Entfernen")

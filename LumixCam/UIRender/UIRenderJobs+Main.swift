@@ -23,6 +23,9 @@ extension UIRenderJob {
             UIRenderJob("main-window-webcam-live-1400", size: large, scenario: .webcamLive) { _ in
                 AnyView(MainWindowContent(showsToolbarRow: true))
             },
+            UIRenderJob("main-window-webcam-freeze-1000", size: small, scenario: .webcamFreeze) { _ in
+                AnyView(MainWindowContent(showsToolbarRow: true))
+            },
             UIRenderJob("main-window-nothing-connected-1000", size: small, scenario: .nothingConnected) { _ in
                 AnyView(MainWindowContent(showsToolbarRow: true))
             },

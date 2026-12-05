@@ -119,17 +119,6 @@ struct AlignmentOptionsButton: View {
     }
 }
 
-/// Menu item with ⌥⌘A (in the "Darstellung" menu).
-struct AlignmentAidMenuItem: View {
-    @ObservedObject var aid = AlignmentAidController.shared
-
-    var body: some View {
-        Toggle("Ausrichthilfe (nur Vorschau)", isOn: $aid.shown)
-            .keyboardShortcut("a", modifiers: [.command, .option])
-            .disabled(!aid.freezeActive)
-    }
-}
-
 /// Unmistakable notice while the preview shows live instead of what is sent.
 struct AlignmentBanner: View {
     var body: some View {

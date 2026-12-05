@@ -1,14 +1,5 @@
 import SwiftUI
 
-/// Key of the selected tab of the settings window (string raw value, e.g. "ausgabe").
-enum SettingsTabKey {
-    static let key = "settingsTab"
-    static let source = "quelle"
-    static let output = "ausgabe"
-    static let virtualCamera = "virtuelleKamera"
-    static let appearance = "erscheinungsbild"
-}
-
 /// Toolbar of the main window: source, format, passe-partout, Freeze/Live, effects, exposure and
 /// the send status. No keyboard shortcuts here (they live in the menus); the tooltips name them.
 struct MainToolbar: ToolbarContent {
@@ -106,7 +97,6 @@ struct SourceMenu: View {
 struct FormatMenu: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(SettingsTabKey.key) private var settingsTab = SettingsTabKey.output
     /// Stretches to the available width (sidebar live header).
     var fillsWidth = false
 
@@ -145,7 +135,7 @@ struct FormatMenu: View {
             }
             Divider()
             Button("Eigenes Verhältnis bearbeiten …") {
-                settingsTab = SettingsTabKey.output
+                SettingsTab.output.select()
                 openSettings()
             }
         } label: {
