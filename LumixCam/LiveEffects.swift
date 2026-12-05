@@ -55,7 +55,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .vhs: "VHS / Rauschen"
         case .freezeFake: "Einfrieren-Fake"
         case .lowResolution: "Schlechte Auflösung"
-        case .connBreakdown: "Kurzer Verbindungseinbruch"
+        case .connBreakdown: "Kurzer Einbruch"
         default: transition?.label ?? rawValue
         }
     }

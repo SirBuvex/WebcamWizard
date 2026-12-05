@@ -144,7 +144,7 @@ private struct FreezeTransitionRows: View {
                 Text("Vorlauf")
                     .onTapGesture(count: 2) { preroll = FreezeTransition.recoveryPrerollDefault }
             }
-            .help("Wie lange das Netz im Freeze zuerst einbricht (Drops, Hänger, bis es unscharf ist), bevor es sich ins Livebild erholt. 0 s: kein Vorlauf. Läuft „Verbindung bricht ein“ (⌥⌘1) oder ein „Kurzer Verbindungseinbruch“ gerade, entfällt der Vorlauf: die Erholung übernimmt den Effekt und schaltet ihn aus. Doppelklick auf „Vorlauf“: \(FreezeTransition.recoveryPrerollDefault.formatted(.number.precision(.fractionLength(1)))) s")
+            .help("Wie lange das Netz im Freeze zuerst einbricht (Drops, Hänger, bis es unscharf ist), bevor es sich ins Livebild erholt. 0 s: kein Vorlauf. Läuft „Verbindung bricht ein“ (⌥⌘1) oder ein „Kurzer Einbruch“ gerade, entfällt der Vorlauf: die Erholung übernimmt den Effekt und schaltet ihn aus. Doppelklick auf „Vorlauf“: \(FreezeTransition.recoveryPrerollDefault.formatted(.number.precision(.fractionLength(1)))) s")
         }
         if transition.kind.category == .connection {
             LabeledContent {
