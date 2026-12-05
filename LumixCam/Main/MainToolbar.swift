@@ -93,10 +93,10 @@ struct SourceMenu: View {
 // MARK: - Format
 
 /// Passe-partout format (live, with check mark), camera format for newly opened cameras,
-/// fill / whole picture, and "Eigenes Verhältnis bearbeiten …" (settings, tab "Ausgabe").
+/// fill / whole picture, and "Eigenes Verhältnis bearbeiten …" (sidebar tab "Passe-partout").
 struct FormatMenu: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.openSettings) private var openSettings
+    @AppStorage(UIKeys.sidebarTab) private var sidebarTab: SidebarTab = .defaultTab
     /// Stretches to the available width (sidebar live header).
     var fillsWidth = false
 
@@ -105,7 +105,7 @@ struct FormatMenu: View {
             Section("Passe-partout-Format (live)") {
                 Picker("Passe-partout-Format", selection: $model.passepartoutFormat) {
                     ForEach(AppModel.passepartoutFormatChoices, id: \.self) { key in
-                        Text(passepartoutChoiceLabel(key)).tag(key)
+                        Text(model.passepartoutChoiceLabel(key)).tag(key)
                     }
                 }
                 .pickerStyle(.inline)
@@ -135,9 +135,9 @@ struct FormatMenu: View {
             }
             Divider()
             Button("Eigenes Verhältnis bearbeiten …") {
-                SettingsTab.output.select()
-                openSettings()
+                sidebarTab = .passepartout
             }
+            .help("Zeigt den Tab „Passe-partout“ der Seitenleiste (\(SidebarTab.passepartout.shortcut?.label ?? "")).")
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "aspectratio")
@@ -151,17 +151,6 @@ struct FormatMenu: View {
     /// "16:9" or "16:9 · Fenster 4:3" while the passe-partout shows bars.
     private var title: String {
         model.passepartoutSetting != nil ? "\(model.outputRatioLabel) · Fenster \(model.passepartoutLabel)" : model.outputRatioLabel
-    }
-
-    private func passepartoutChoiceLabel(_ key: String) -> String {
-        if key == AppModel.passepartoutCustomKey {
-            let w = model.passepartoutCustomWidth, h = model.passepartoutCustomHeight
-            return "Eigenes (\(AppModel.ratioText(w, h)))"
-        }
-        if let slot = LumixCamShared.CustomSlot.allCases.first(where: { $0.key == key }) {
-            return slot.uiName + (model.slotConfig(slot).map { "  (\($0.label))" } ?? "")
-        }
-        return key
     }
 }
 

@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Tabs of the sidebar (⌘1 … ⌘4 in the menu). Stored as raw value under `UIKeys.sidebarTab`, e.g.
-/// `@AppStorage(UIKeys.sidebarTab) var tab: SidebarTab = .camera`.
+/// Tabs of the sidebar (⌘1 … ⌘5 in the menu, in case order). Stored as raw value under
+/// `UIKeys.sidebarTab`, e.g. `@AppStorage(UIKeys.sidebarTab) var tab: SidebarTab = .camera`.
+/// Raw values never change; an unknown stored value falls back to `defaultTab`.
 enum SidebarTab: String, CaseIterable, Identifiable {
     case camera = "kamera"
     case image = "bild"
+    case passepartout = "passepartout"
     case freeze = "freeze"
     case effects = "effekte"
 
@@ -16,6 +18,7 @@ enum SidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .camera: "Kamera"
         case .image: "Bild"
+        case .passepartout: "Passe-partout"
         case .freeze: "Freeze"
         case .effects: "Effekte"
         }
@@ -25,12 +28,13 @@ enum SidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .camera: "camera"
         case .image: "camera.filters"
+        case .passepartout: "rectangle.center.inset.filled"
         case .freeze: "snowflake"
         case .effects: "wand.and.stars"
         }
     }
 
-    /// 1 … 4, for ⌘1 … ⌘4.
+    /// 1 … 5, for ⌘1 … ⌘5.
     var number: Int { (Self.allCases.firstIndex(of: self) ?? 0) + 1 }
 
     var shortcut: AppShortcut? { AppShortcut.sidebarTab(number) }
@@ -73,6 +77,7 @@ struct SidebarTabContent: View {
         switch tab {
         case .camera: CameraTab()
         case .image: ImageTab()
+        case .passepartout: PassepartoutTab()
         case .freeze: FreezeTab()
         case .effects: EffectsTab()
         }

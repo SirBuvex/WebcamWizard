@@ -42,6 +42,7 @@
 		9446377EF3CF41C5EC8B1F77 /* EffectsCommandItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5FD79113122566D773A8E8 /* EffectsCommandItems.swift */; };
 		949D643EE59A9C4FB1F4A8D0 /* FreezeTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FF10E4B90CD5C800D8B51 /* FreezeTransitions.swift */; };
 		A05011B77BCA20A76953E4F9 /* ImageTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F5407649AFB897C2397A4C /* ImageTab.swift */; };
+		A3010CC00A3713F01A35D895 /* PassepartoutTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD85E87896859975B75F61BD /* PassepartoutTab.swift */; };
 		A80CF3245A6214AE9B57781F /* FreezeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5696D4391C1F883D29C69371 /* FreezeTab.swift */; };
 		A8BBE07A5AE5A85EB4785C68 /* UIKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = F212C0A454B3A652E2D619A2 /* UIKeys.swift */; };
 		AB50C7BF7193753C05671E54 /* LumixCamShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B8D5580B3B6454834F06C5 /* LumixCamShared.swift */; };
@@ -149,6 +150,7 @@
 		D4041FBA42159043F9C89AC4 /* GlassTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassTuning.swift; sourceTree = "<group>"; };
 		D4458CA701F88914137C0F50 /* LUTLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTLibrary.swift; sourceTree = "<group>"; };
 		DAFFBC92E1523D926C5014D3 /* PreviewLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewLayout.swift; sourceTree = "<group>"; };
+		DD85E87896859975B75F61BD /* PassepartoutTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassepartoutTab.swift; sourceTree = "<group>"; };
 		E1CA82CE20F63B6FF087CEB6 /* LiveControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveControls.swift; sourceTree = "<group>"; };
 		E886772185A4032DD611AB5E /* LumixPTP */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LumixPTP; path = Packages/LumixPTP; sourceTree = SOURCE_ROOT; };
 		EA8DF0522846F4AFE23DEEAE /* UIRenderHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIRenderHarness.swift; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				5696D4391C1F883D29C69371 /* FreezeTab.swift */,
 				A8F5407649AFB897C2397A4C /* ImageTab.swift */,
 				1635BFEA026E053C366AAE88 /* MainToolbar.swift */,
+				DD85E87896859975B75F61BD /* PassepartoutTab.swift */,
 				B475BB325D41A028FE213C00 /* SidebarTabs.swift */,
 				BB734065965933C7816BAC2E /* TransitionsSection.swift */,
 			);
@@ -495,6 +498,7 @@
 				B4FF87CD1A591524A5E1E9EA /* OnboardingIllustrations.swift in Sources */,
 				C85BDBEA5A012ED3BC8A8094 /* OnboardingView.swift in Sources */,
 				8218C8E13A7A6156AFA69051 /* OnboardingWindowController.swift in Sources */,
+				A3010CC00A3713F01A35D895 /* PassepartoutTab.swift in Sources */,
 				51BB7DA8C7860C7100E6A4C4 /* PreviewLayout.swift in Sources */,
 				CE2209CA6597BAB0D6D98736 /* PreviewScenario.swift in Sources */,
 				4AD20E792CBFE3757AC7874C /* SettingsOutputTab.swift in Sources */,
