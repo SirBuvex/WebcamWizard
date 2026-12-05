@@ -106,9 +106,9 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connDatamosh: "Das Bild hängt, dann verschmiert die Bewegung die Pixel des hängenden Bilds, bis ein sauberes Bild alles ersetzt."
         case .connFrozenRegions: "Das Bild hängt, dann läuft es weiter – nur einige Rechtecke bleiben noch stehen und lösen sich nacheinander."
         case .fpsDrop: "Dauernd nur wenige Bilder pro Sekunde, unregelmäßig (15 fps bei 0 % bis 3 fps bei 100 %), und zwischendurch zufällig längere Pausen, in denen das Bild steht. Die Auflösung bleibt voll."
-        case .missingKeyframe: "Ab und zu fehlt ein Keyframe: bis zum nächsten bauen die Bewegungsdaten auf einem falschen Bild auf – graue und verschmierte Flächen, Geisterkanten, Blöcke am falschen Ort, einzelne richtige Flecken. Dann ist das Bild schlagartig wieder sauber."
+        case .missingKeyframe: "Solange er an ist, wird jeder Keyframe übersprungen, sonst läuft alles weiter: Bewegung und Änderungen des Livebilds bauen fortlaufend auf einem falschen Bild (grau oder ein älteres) auf – graue und verschmierte Flächen, Geisterkanten, wo sich etwas bewegt; der Fehler wächst immer weiter. Ausschalten: der nächste Keyframe kommt, das Bild ist schlagartig sauber."
         case .connFpsDrop: "Das Bild steht kurz, dann kommen nur noch wenige Bilder pro Sekunde (manchmal noch eine Pause), bis die Bildrate sich fängt. Dauerhaft: „Extremer FPS-Drop“ (⌥⌘6)."
-        case .connMissingKeyframe: "Das Bild hängt kurz, dann fehlt der Keyframe: die Bewegung malt auf einem grauen oder alten Bild, bis ein Keyframe alles schlagartig sauber macht. Dauerhaft wiederkehrend: „Fehlender Keyframe“ (⌥⌘7)."
+        case .connMissingKeyframe: "Ein oder mehrere Keyframes fehlen (Einstellung „Übersprungene Keyframes“), sonst läuft alles weiter: Bewegung und Änderungen des Livebilds malen auf einem grauen oder alten Bild, bis der nächste ankommende Keyframe alles schlagartig sauber macht. Dauerhaft: „Fehlender Keyframe“ (⌥⌘7)."
         }
     }
 
@@ -143,13 +143,16 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connPermanent: "Wie unscharf das Bild bleibt: etwa 360p (0 %) bis 144p (100 %). Während der Effekt läuft, folgt das Bild dem Regler gleitend in etwa einer halben Sekunde."
         case .connBreakdown: "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang der Hänger ist und wie lange es schlecht bleibt."
         case .fpsDrop: "Wie wenige Bilder pro Sekunde ankommen (etwa 15 fps bei 0 % bis 3 fps bei 100 %) und wie lang die Pausen sind (etwa 0,6 s bis 3 s)."
-        case .missingKeyframe: "Wie lange es dauert, bis der nächste Keyframe kommt (etwa 0,8 s bei 0 % bis 3,5 s bei 100 %), und wie heftig Bewegung und Blockfehler das Bild verschmieren."
+        case .missingKeyframe: "Wie stark die Bewegung das falsche Bild verschiebt und verschmiert. Wirkt sofort, auch während der Effekt läuft."
         case .connFpsDrop: "Wie lang der Ausbruch ist (etwa 2 s bei 0 % bis 6 s bei 100 %), wie wenige Bilder pro Sekunde kommen und wie lang die Pause am Anfang ist."
-        case .connMissingKeyframe: "Wie lang Hänger und fehlender Keyframe dauern (etwa 1 s bei 0 % bis 4,5 s bei 100 %) und wie heftig das Bild verschmiert."
+        case .connMissingKeyframe: "Keyframe-Abstand (etwa 0,8 s bei 0 % bis 3,5 s bei 100 %; der Ausbruch dauert so viele Abstände, wie Keyframes übersprungen werden) und wie stark die Bewegung das falsche Bild verschiebt."
         case .connDatamosh: "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %). Beim Stil „Bewegungs-Verschmieren“ bestimmt die Dauer der Datamosh-Optionen die Länge."
         default: group == .connection ? "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %)." : "Wie stark der Effekt ist."
         }
     }
+
+    /// Has a "Häufigkeit" slider (the continuous missing keyframe skips every keyframe: none).
+    var hasFrequency: Bool { self != .missingKeyframe }
 
     /// What "Häufigkeit" means for this effect (VHS is always on, its frequency is for the bursts).
     var frequencyHelp: String {
@@ -158,7 +161,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .lowResolution: "Wie oft die Auflösung wechselt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         case .connPermanent: "Wie unruhig das schlechte Bild ist: kleine Qualitätsschwankungen und kurze Hänger (selten: ruhig, etwa alle 10 s ein Hänger; oft: unruhig, etwa alle 2 s). Die Auflösung bleibt."
         case .fpsDrop: "Wie oft zusätzlich eine längere Pause kommt, in der das Bild steht (selten: etwa alle 20 s, oft: etwa alle 2 s)."
-        case .missingKeyframe: "Wie oft ein Keyframe fehlt (selten: etwa alle 25 s, oft: alle 1–2 s)."
+        case .missingKeyframe: "Ohne Wirkung: solange der Effekt an ist, fehlen alle Keyframes."
         default: "Wie oft der Effekt auftritt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         }
     }
@@ -172,6 +175,8 @@ struct LiveEffectSetting: Equatable {
     var frequency = 0.5
     /// Only "Schlechte Auflösung": the resolution changes in steps over time.
     var fluctuating = false
+    /// Only the burst "Kurz kein Keyframe": keyframes skipped in a row (1 … 5).
+    var skippedKeyframes = 1
 }
 
 typealias LiveEffectSettings = [LiveEffectKind: LiveEffectSetting]
@@ -245,6 +250,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var fpsBurstSeed: UInt64?
     /// "Fehlender Keyframe" (continuous episodes and bursts) while one runs.
     private var keyframeRuns: [LiveEffectKind: KeyframeLossRun] = [:]
+    /// "Fehlender Keyframe" (Dauereffekt): every keyframe skipped while it is on.
+    private var keyframePermanent: KeyframeLossRun?
     /// Owned source pictures 2–4 s old as the "wrong reference" of a missing keyframe.
     private var staleReference: CGImage?
     private var staleNewer: CGImage?
@@ -317,7 +324,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             if let e = states[kind]?.event { return e.duration }
             let strength = _settings[kind]?.strength ?? 0.5
             let seed = UInt64.random(in: .min ... .max)
-            let e = Event(start: 0, duration: Self.eventDuration(kind, strength: strength, seed: seed),
+            let e = Event(start: 0, duration: Self.eventDuration(kind, strength: strength, seed: seed,
+                                                                 skippedKeyframes: _settings[kind]?.skippedKeyframes ?? 1),
                           seed: seed, strength: strength, triggered: true)
             pending[kind] = e
             return e.duration
@@ -335,6 +343,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             fpsDrop = nil
             fpsBurstSeed = nil
             keyframeRuns = [:]
+            keyframePermanent = nil
             staleReference = nil
             staleNewer = nil
             lowResWasOn = false
@@ -353,21 +362,18 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
 
     /// Length of a burst with this seed ("Verbindung bricht ein": its whole timeline).
     static func eventDuration(_ kind: LiveEffectKind, strength: Double, seed: UInt64,
-                              datamosh: DatamoshOptions = .current) -> Double {
+                              datamosh: DatamoshOptions = .current, skippedKeyframes: Int = 1) -> Double {
         if kind == .connBreakdown { return breakdownScript(seed: seed, strength: strength).duration }
         var rng = SplitMix64(seed: seed ^ 0xD0_7A71_0000_0001)
+        if kind == .connMissingKeyframe {
+            return KeyframeLossRun.duration(strength: strength, skipped: skippedKeyframes, random: rng.unit())
+        }
         let d = burstDuration(kind, strength: strength, random: rng.unit())
         // Datamosh "Bewegungs-Verschmieren": its own duration (after the hang) decides the length.
         if kind == .connDatamosh, datamosh.style == .smear { return max(d, (datamosh.smearDuration + 0.25) / 0.62) }
         return d
     }
 
-    /// Hang before the missing keyframe of a burst (⌃⌥⌘9), or a rare short one in the continuous effect.
-    static func keyframeHang(_ kind: LiveEffectKind, strength s: Double, seed: UInt64) -> Double {
-        var rng = SplitMix64(seed: seed ^ 0x4B45_5946_0000_0001)
-        if kind == .connMissingKeyframe { return (0.25 + 0.45 * s) * (0.8 + 0.4 * rng.unit()) }
-        return rng.unit() < 0.3 ? Double(2 + Int(rng.unit() * 3)) / 30 : 0
-    }
 
     /// Lowest rung of "Verbindung bricht ein": about 360 lines (0 %) … 144 lines (100 %).
     static func breakdownTarget(strength s: Double) -> Double {
@@ -389,8 +395,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         case .vhs: return (0.5 + 1.5 * s) * k
         case .freezeFake: return (0.5 + 3.5 * s) * k
         case .lowResolution, .connPermanent, .fpsDrop: return 0
-        case .missingKeyframe: return KeyframeLossRun.duration(strength: s, random: u)
-        case .connMissingKeyframe: return (0.3 + 0.5 * s) * (0.8 + 0.4 * u) + KeyframeLossRun.duration(strength: s, random: u)
+        case .missingKeyframe: return 0
+        case .connMissingKeyframe: return KeyframeLossRun.duration(strength: s, skipped: 1, random: u)
         case .connFpsDrop: return (2 + 4 * min(max(s, 0), 1)) * (0.8 + 0.4 * u)
         default: return min(max((0.6 + 1.9 * min(max(s, 0), 1)) * (0.85 + 0.3 * u), 0.6), 2.5)
         }
@@ -404,7 +410,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         updatePermanent(settings[.connPermanent] ?? LiveEffectSetting(), now: now)
         // Burst scheduling.
         var active: [LiveEffectKind: (Event, LiveEffectSetting)] = [:]
-        for kind in LiveEffectKind.allCases where kind != .lowResolution && kind != .connPermanent && kind != .fpsDrop {
+        for kind in LiveEffectKind.allCases where kind != .lowResolution && kind != .connPermanent && kind != .fpsDrop && kind != .missingKeyframe {
             let s = settings[kind] ?? LiveEffectSetting()
             if kind == .connBreakdown, permanent != nil {
                 // While the permanent breakdown runs (also while it recovers), no bursts of it.
@@ -441,7 +447,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             var st = state ?? State(nextAt: now + 0.4 + 0.6 * Double.random(in: 0 ... 1), event: nil)
             if st.event == nil, now >= st.nextAt {
                 let seed = UInt64.random(in: .min ... .max)
-                st.event = Event(start: now, duration: Self.eventDuration(kind, strength: s.strength, seed: seed),
+                st.event = Event(start: now, duration: Self.eventDuration(kind, strength: s.strength, seed: seed,
+                                                                          skippedKeyframes: s.skippedKeyframes),
                                  seed: seed, strength: s.strength)
             }
             states[kind] = st
@@ -458,17 +465,22 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             held = nil
         }
 
-        // "Fehlender Keyframe": keep an older source picture as the wrong reference.
-        if settings[.missingKeyframe]?.enabled == true || settings[.connMissingKeyframe]?.enabled == true {
-            if now >= staleNextAt, keyframeRuns.isEmpty {
-                staleReference = staleNewer
-                staleNewer = JPEG.copy(image)
-                staleNextAt = now + 2
+        // "Fehlender Keyframe": keep an older source picture (2–4 s) as a possible wrong reference
+        // (one copy every 2 s).
+        if now >= staleNextAt || now < staleNextAt - 2.5 {
+            staleReference = staleNewer
+            staleNewer = JPEG.copy(image)
+            staleNextAt = now + 2
+        }
+        // Dauereffekt: from switching on, every keyframe is skipped; off: the next one cleans at once.
+        if let k = settings[.missingKeyframe], k.enabled {
+            if keyframePermanent == nil {
+                keyframePermanent = KeyframeLossRun(seed: seedSource(), strength: k.strength, duration: .infinity, hang: 0,
+                                                    stale: staleReference.map { CIImage(cgImage: $0) })
             }
+            keyframePermanent?.strength = k.strength
         } else {
-            staleReference = nil
-            staleNewer = nil
-            staleNextAt = 0
+            keyframePermanent = nil
         }
 
         // "Extremer FPS-Drop": between two deliveries the last sent picture stays (also in a pause).
@@ -518,7 +530,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             lowResNextDrop = 0
             lowResNextPump = 0
         }
-        guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || !active.isEmpty else {
+        guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || keyframePermanent != nil || !active.isEmpty else {
             if fpsDeliver, let copy = JPEG.copy(image) {
                 deliverFps(copy, now: now, settings: settings, burst: fpsBurst)
                 remember(copy, now: now, owned: true)
@@ -581,14 +593,16 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
                                   duration: event.duration, strength: event.strength)
         }
         // "Fehlender Keyframe": motion and residue on the wrong reference until the next keyframe.
-        for kind in [LiveEffectKind.missingKeyframe, .connMissingKeyframe] {
+        // (The continuous run has no hang and no keyframe: any elapsed time ≥ 0 means "running".)
+        if let run = keyframePermanent { img = run.frame(img, rect, elapsed: 1) }
+        for kind in [LiveEffectKind.connMissingKeyframe] {
             guard let (e, _) = active[kind] else { continue }
             let run: KeyframeLossRun
             if let existing = keyframeRuns[kind], existing.seed == e.seed {
                 run = existing
             } else {
                 run = KeyframeLossRun(seed: e.seed, strength: e.strength, duration: e.duration,
-                                      hang: Self.keyframeHang(kind, strength: e.strength, seed: e.seed),
+                                      hang: 0,
                                       stale: staleReference.map { CIImage(cgImage: $0) })
                 keyframeRuns[kind] = run
             }
@@ -865,6 +879,7 @@ final class LiveEffectsController: ObservableObject {
                 UserDefaults.standard.set(s.strength, forKey: Self.key(kind, "strength"))
                 UserDefaults.standard.set(s.frequency, forKey: Self.key(kind, "frequency"))
                 if kind == .lowResolution { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
+                if kind == .connMissingKeyframe { UserDefaults.standard.set(s.skippedKeyframes, forKey: Self.key(kind, "skippedKeyframes")) }
             }
             // Permanent breakdown switched off: it still shows while the picture recovers.
             if !handingOver, oldValue[.connPermanent]?.enabled == true, settings[.connPermanent]?.enabled != true {
@@ -889,7 +904,9 @@ final class LiveEffectsController: ObservableObject {
                 min(max(d.object(forKey: Self.key(kind, name)) as? Double ?? 0.5, 0), 1)
             }
             s[kind] = LiveEffectSetting(enabled: false, strength: value("strength"), frequency: value("frequency"),
-                                        fluctuating: d.bool(forKey: Self.key(kind, "fluctuating")))
+                                        fluctuating: d.bool(forKey: Self.key(kind, "fluctuating")),
+                                        skippedKeyframes: min(max(d.object(forKey: Self.key(kind, "skippedKeyframes")) as? Int ?? 1,
+                                                                  KeyframeLossRun.skippedRange.lowerBound), KeyframeLossRun.skippedRange.upperBound))
         }
         settings = s
         processor.settings = s
