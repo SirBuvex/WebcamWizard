@@ -131,6 +131,8 @@ final class FreezeTransitionRenderer {
     private var osdCache: (height: CGFloat, image: CIImage)?
     /// State of the running "Schlechte Verbindung" transition (hang picture, shown frame, feedback).
     fileprivate var connection: ConnectionRun?
+    /// Datamosh options for the next run (nil: the stored ones, `DatamoshOptions.current`).
+    var datamoshOptions: DatamoshOptions?
 
     /// One frame: `from` and `to` cover `rect` (origin 0,0) exactly; `progress` 0 … 1 (linear),
     /// `elapsed` seconds since the start (for effects with their own rhythm), `seed` per transition,
@@ -1043,9 +1045,12 @@ fileprivate final class ConnectionRun {
     var deliveries: [Double] = []
     var shown: CIImage?
     var shownSlot = -1
-    // Datamosh: feedback buffer and the previous live picture.
+    // Datamosh: feedback buffer, the previous live picture, the options at the start and (smear)
+    // the persistent motion field.
     var accumulator: CIImageAccumulator?
     var previousLive: CIImage?
+    var datamosh = DatamoshOptions()
+    var flow: CIImageAccumulator?
     // Realistic call (blocks, recovery).
     var stream: CallStream?
     /// "Netz erholt sich" with preroll: the breakdown on the freeze and its last frame.
@@ -1074,6 +1079,7 @@ extension FreezeTransitionRenderer {
             run = c
         } else {
             run = ConnectionRun(seed: seed, kind: kind, strength: s, held: a)
+            if kind == .datamosh { run.datamosh = datamoshOptions ?? .current }
             connection = run
         }
         if p >= 1 { connection = nil; return b }
@@ -1096,7 +1102,7 @@ extension FreezeTransitionRenderer {
         case .frameDrops: return frameDrops(run, b, elapsed: elapsed, duration: duration, hang: hang, s: s)
         case .rowRebuild: return rowRebuild(run, b, r, q, s: s)
         case .lowResolution: return lowResolution(run, b, r, q, s: s)
-        case .datamosh: return datamosh(run, b, r, q, s: s)
+        case .datamosh: return datamosh(run, b, r, q, s: s, elapsed: elapsed, duration: duration, hang: hang)
         case .frozenRegions: return frozenRegions(run, b, r, q, s: s)
         default: return b
         }
@@ -1251,12 +1257,23 @@ extension FreezeTransitionRenderer {
     /// Datamosh: the new stream's motion is applied to the old picture as reference – its pixels
     /// get dragged and smeared by the movement, the new picture leaks in as residue; then a hard
     /// jump to the clean picture (the keyframe). Feedback buffer: a `CIImageAccumulator`.
-    private func datamosh(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double) -> CIImage {
-        let keyframe = 0.55 + 0.25 * s + 0.1 * run.variant
+    /// Styles (`DatamoshOptions`): classic, smear (the motion field persists, pixels keep
+    /// wandering; own strength and duration), macroblocks (one vector per block), chroma (the
+    /// brightness is right, the colours trail on the old reference).
+    private func datamosh(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double,
+                          elapsed: Double, duration: Double, hang: Double) -> CIImage {
+        let o = run.datamosh
+        let keyframeReached: Bool
+        if o.style == .smear {
+            keyframeReached = elapsed >= min(hang * duration + o.smearDuration, duration * 0.95)
+        } else {
+            keyframeReached = q >= 0.55 + 0.25 * s + 0.1 * run.variant
+        }
         let prev = run.previousLive ?? b
         run.previousLive = b
-        if q >= keyframe {
+        if keyframeReached {
             run.accumulator = nil
+            run.flow = nil
             return b
         }
         if run.accumulator == nil {
@@ -1265,35 +1282,70 @@ extension FreezeTransitionRenderer {
         }
         guard let acc = run.accumulator else { return b }
         let w = r.width
-        // Signed differences around 0.5 (both summands opaque, the sum's alpha 2 is reset to 1).
-        func matrix(_ img: CIImage, _ k: Double, bias: Double, yFromBlue: Bool) -> CIImage {
-            img.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: k, y: 0, z: 0, w: 0),
-                "inputGVector": yFromBlue ? CIVector(x: 0, y: 0, z: k, w: 0) : CIVector(x: 0, y: k, z: 0, w: 0),
-                "inputBVector": yFromBlue ? CIVector(x: 0, y: 0, z: 0, w: 0) : CIVector(x: 0, y: 0, z: k, w: 0),
-                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-                "inputBiasVector": CIVector(x: bias, y: bias, z: bias, w: 0),
-            ])
+        switch o.style {
+        case .classic, .chroma:
+            // Motion map: x ← change in red, y ← change in blue, blurred into coherent patches.
+            let map = Mosh.motionMap(b, prev, r, blur: 10 * w / 1920)
+            let displaced = acc.image().clampedToExtent()
+                .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (300 + 900 * s) * w / 1920])
+                .cropped(to: r)
+            var moshed = Mosh.addResidue(displaced, b: b, prev: prev, r)
+            // A little of the new picture leaks in on every frame (intra refresh).
+            moshed = Self.dissolve(moshed, b, 0.008 + 0.02 * (1 - s)).settingAlphaOne(in: r).cropped(to: r)
+            if o.style == .classic {
+                acc.setImage(moshed)
+                return acc.image()
+            }
+            // Chroma: the accumulator keeps the moshed colours (a little more saturated), the
+            // brightness comes from the new picture.
+            acc.setImage(Mosh.clamp(moshed.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.08 + 0.2 * s]), r))
+            return b.applyingFilter("CILuminosityBlendMode", parameters: [kCIInputBackgroundImageKey: acc.image()]).cropped(to: r)
+        case .blocks:
+            let mb = max((16 * r.height / 270).rounded(), 4)
+            let map = Mosh.motionMap(b, prev, r, blur: 4 * w / 1920, block: mb)
+            let displaced = acc.image().clampedToExtent()
+                .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (250 + 750 * s) * w / 1920])
+                .cropped(to: r)
+            var moshed = Mosh.addResidue(displaced, b: b, prev: prev, r)
+            var rng = SplitMix64(seed: run.seed ^ UInt64(max(elapsed, 0) * 30) &* 0xA24B_AED4_963E_E407)
+            moshed = Self.blockMix(b, moshed, r, keep: 0.006 + 0.02 * (1 - s), block: mb, rng: &rng)
+            acc.setImage(Mosh.clamp(moshed, r))
+            return acc.image()
+        case .smear:
+            // The motion field persists: new motion is added, old motion fades only slowly, so the
+            // pixels keep wandering where something moved.
+            let k = o.smear
+            let fresh = Mosh.motionMap(b, prev, r, blur: 12 * w / 1920)
+            if run.flow == nil {
+                run.flow = CIImageAccumulator(extent: r, format: .RGBAh)
+                run.flow?.setImage(fresh)
+            } else if let flow = run.flow {
+                // field = 0.5 + keep · (field − 0.5) + (fresh − 0.5)
+                let keep = 0.88 + 0.1 * k // per frame
+                let decayed = flow.image().applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: keep, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: keep, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: keep, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                    "inputBiasVector": CIVector(x: 0.5 - 0.5 * keep, y: 0.5 - 0.5 * keep, z: 0.5 - 0.5 * keep, w: 0),
+                ])
+                let added = Mosh.matrix(fresh, 0.5, bias: 0.25, yFromBlue: false)
+                    .applyingFilter("CILinearLightBlendMode", parameters: [kCIInputBackgroundImageKey: decayed])
+                flow.setImage(Mosh.clamp(added, r))
+            }
+            guard let flow = run.flow else { return b }
+            // Amplify the persistent field around 0.5 so slow drift stays visible.
+            let gain = 1 + 1.5 * k
+            let field = flow.image().applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: gain, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: gain, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: gain, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: 0.5 - 0.5 * gain, y: 0.5 - 0.5 * gain, z: 0.5 - 0.5 * gain, w: 0),
+            ]).applyingFilter("CIColorClamp")
+            let displaced = acc.image().clampedToExtent()
+                .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": field, kCIInputScaleKey: (40 + 260 * k) * (0.6 + 0.8 * s) * w / 1920])
+                .cropped(to: r)
+            let moshed = Mosh.addResidue(displaced, b: b, prev: prev, r, k: 0.35)
+            acc.setImage(Mosh.clamp(moshed, r))
+            return acc.image()
         }
-        func difference(_ k: Double, yFromBlue: Bool) -> CIImage {
-            matrix(b, k, bias: 0.5, yFromBlue: yFromBlue)
-                .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: matrix(prev, -k, bias: 0, yFromBlue: yFromBlue)])
-                .settingAlphaOne(in: r)
-        }
-        // Motion map: x ← change in red, y ← change in blue, blurred into coherent patches.
-        let map = difference(2.5, yFromBlue: true).clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 10 * w / 1920])
-            .cropped(to: r)
-        let displaced = acc.image().clampedToExtent()
-            .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (300 + 900 * s) * w / 1920])
-            .cropped(to: r)
-        // Residue of the new picture: + (b − prev) via linear light (base + 2·blend − 1).
-        let residue = difference(0.5, yFromBlue: false)
-        var moshed = residue.applyingFilter("CILinearLightBlendMode", parameters: [kCIInputBackgroundImageKey: displaced])
-        // A little of the new picture leaks in on every frame (intra refresh).
-        moshed = Self.dissolve(moshed, b, 0.008 + 0.02 * (1 - s)).settingAlphaOne(in: r).cropped(to: r)
-        acc.setImage(moshed)
-        return acc.image()
     }
 
     /// Live is back, but 2–4 rectangles (on the macroblock grid) still show the old picture,
