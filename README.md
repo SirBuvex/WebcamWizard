@@ -56,7 +56,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Ausrichthilfe (nur während eines Freeze) | ⌥⌘A |
 | Protokoll ein/aus | ⌥⌘L |
 | Seitenleiste: Kamera / Bild / Passe-partout / Freeze / Effekte | ⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 |
-| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe, Niedrige Bitrate | ⌥⌘1 … ⌥⌘8 |
+| Effekt an/aus: Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe, Niedrige Bitrate | ⌥⌘1 … ⌥⌘7 |
 | Alle Effekte aus (bricht auch laufende Ausbrüche ab) | ⌥⌘0 |
 | Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge; der 10. „Bitrate-Einbruch“ auf 0) | ⌃⌥⌘1 … ⌃⌥⌘9, ⌃⌥⌘0 |
 | Einstellungen | ⌘, |
@@ -73,7 +73,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Eigene Kamera A/B | Zwei frei einstellbare Kameraformate. Im Call heißen sie „WebcamWizard Preset A (…)“ bzw. „… Preset B (…)“. |
 | Hänger | Dauereffekt: das Bild bleibt ab und zu kurz hängen (früher „Einfrieren-Fake“). |
 | Ausbruch | Einmaliger Effekt der Gruppe „Schlechte Verbindung“: Hänger, Artefakte, dann sauber zurück. |
-| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Verbindung bricht ein, Glitch, VHS, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe). |
+| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Glitch, VHS, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe, Niedrige Bitrate). |
 | Ausrichthilfe | Nur in der Vorschau: Live-Bild mit dem Freeze darüber, um sich vor „Zurück zu Live“ auszurichten. |
 | Fokusmodus | AFS / AFC / AFF / MF der Lumix. |
 | AF-Modus | Wo die Kamera scharfstellt: Verfolgung, gesamtes Feld, Zone, 1-Feld oder Punkt. |
@@ -150,15 +150,16 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     steigt, dann sichtbare Auflösungssprünge bis zur vollen Schärfe; am besten mit 2–3 s Dauer. Ab 1.7.4 beim
     Zurück zu Live mit **Vorlauf** (Regler „Vorlauf“, 0–8 s, Standard 3 s, gespeichert unter
     `freezeRecoveryPreroll`): erst bricht das Netz im laufenden Freeze ein (Drops, Hänger, Stufen herunter bis
-    unscharf), dann die Erholung ins Livebild. Läuft gerade „Verbindung bricht ein“ (Dauereffekt ⌥⌘1 oder ein
-    Ausbruch „Kurzer Einbruch“ ⌃⌥⌘7), entfällt der Vorlauf: die Erholung startet auf dessen Stufe und schaltet den Effekt aus, das
+    unscharf), dann die Erholung ins Livebild. Läuft gerade ein Ausbruch „Kurzer Einbruch“ (⌃⌥⌘7), entfällt
+    der Vorlauf: die Erholung startet auf dessen Stufe und beendet ihn, das
     Livebild ist danach sauber. Zeitleiste mit und ohne Effekt: `docs/netz-erholt-vorlauf.png`. Jeder Übergang
     der Gruppe läuft jedes Mal anders (Zufalls-Seed: Tempo ±25 %, Länge des Hängers, Stufen, Slices, Anzahl
     Streifen/Bereiche). Kontaktbögen: `docs/neuaufbau-bloecke-neu.png`, `docs/erholung-uebergang.png`,
     `docs/verbindung-varianten.png`.
 - **Effekte** (ab 1.6.7, Tab „Effekte“, Live-Kopf, HUD und Menü „Effekte“): Dauereffekte auf dem gesendeten
-  Bild – **Verbindung bricht ein** (⌥⌘1, ab 1.7.4; ersetzt „Schlechter Empfang“), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Hänger** (⌥⌘4, das
-  Bild hängt zufällig kurz); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
+  Bild – **Glitch** (⌥⌘1), **VHS / Rauschen** (⌥⌘2), **Hänger** (⌥⌘3, das Bild hängt zufällig kurz),
+  **Schlechte Auflösung** (⌥⌘4), **Extremer FPS-Drop** (⌥⌘5), **Fehlender Keyframe** (⌥⌘6), **Niedrige Bitrate**
+  (⌥⌘7); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
   1–2 s). Sie wirken vor dem Passe-partout (die Balken bleiben sauber), für jede Quelle und auch während eines
   Freeze. Beim Start der App sind alle aus (nur Stärke/Häufigkeit werden gespeichert). Solange einer an ist, zeigt die
   Vorschau oben links einen pinken Hinweis „EFFEKT AKTIV: …“.
@@ -177,20 +178,12 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     etwa 360p (Stärke 0 %) bzw. 144p (100 %), mit vereinzelten Hängern; es bleibt eine Weile schlecht
     (Qualität pumpt) und erholt sich in Stufen. Dauer etwa 10–18 s, jedes Mal anders (Anzahl und Länge der
     Drops, Hänger, Stufenfolge, Tempo). Kontaktbögen: `docs/verbindung-bricht-ein.png`, `docs/verbindung-varianten.png`.
-    Dauerhaft: der Dauereffekt unten.
-  - **Verbindung bricht ein** als Dauereffekt (⌥⌘1, ab 1.7.4, ersetzt „Schlechter Empfang“; der Übergang
-    „Schlechter Empfang“ bleibt): Einschalten löst den Einbruch wie beim Ausbruch aus, dann bleibt das Bild
-    unscharf auf der Stufe der Stärke (≈ 360p bei 0 % bis 144p bei 100 %), leicht lebendig – die Qualität
-    schwankt und pumpt, ab und zu ein kurzer Hänger (2–4 Bilder), keine weiteren Einbrüche, keine teilweisen
-    Erholungen. Der Häufigkeit-Regler steuert nur diese Unruhe (selten ≈ alle 10 s ein Hänger, oft ≈ alle 2 s).
-    Der Stärke-Regler wirkt live: das Bild gleitet in etwa 0,5–1 s auf die neue Unschärfe. Ausschalten (⌥⌘1):
-    Erholung in Stufen wie bei ⌥⌘5 (der Hinweis „EFFEKT AKTIV“ bleibt, bis sie fertig ist); ⌥⌘0 ist sofort
-    sauber. Jedes Mal anders (Zufalls-Seed). **Abgrenzung:** „Schlechte Auflösung“ (⌥⌘5) ist ruhig
-    heruntergeregelt (ohne Einbruch, feste oder langsam schwankende Auflösung), „Verbindung bricht ein“ ist ein
-    Netz, das wegbricht und unten bleibt. Alte Einstellungen von „Schlechter Empfang“ werden nicht übernommen.
-    Gemessen (1080p, M-Mac, 2 × 62 s): Mittel 6,2 ms, p95 9,9 ms, max. 14–32 ms pro Bild. Kontaktbogen mit
-    Zeitleiste für zwei Seeds (inkl. Stärke-Änderung): `docs/einbruch-dauerhaft.png`.
-  - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt;
+  - **Verbindung bricht ein** als Dauereffekt (1.7.4–1.7.14, ersetzte „Schlechter Empfang“) ist nach 1.7.14
+    **entfernt**: „Niedrige Bitrate“ deckt ihn ab. Die übrigen Dauereffekte sind seitdem eins nach vorn gerückt
+    (Glitch ⌥⌘1 … Niedrige Bitrate ⌥⌘7). Seine gespeicherten Stärke-/Häufigkeit-Werte
+    (`liveEffect.connPermanent.*`) werden ignoriert. Ausbruch „Kurzer Einbruch“ (⌃⌥⌘7) und „Netz erholt sich“
+    mit Vorlauf bleiben.
+  - **Schlechte Auflösung** (⌥⌘4, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt;
     Stärke ≈ 720p (0 %) bis ≈ 144p (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Ab 1.6.12 mit **echter
     JPEG-Kompression**: das verkleinerte Bild wird je Frame mit der Qualität der Stufe kodiert (ImageIO über
     `CIContext.jpegRepresentation`, 720p ≈ 0,6 … 144p ≈ 0,1), leicht entblockt wie H.264 und bilinear
@@ -213,19 +206,19 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Gemessen (1080p, eingeschwungen): 0 % Mittel 11,1 / p95 14,4 ms, 50 % 8,6 / 11,0 ms, 85 % 7,5 / 8,8 ms
     (vorher 9,9 / 14,3, 5,9 / 8,0, 6,6 / 8,6 ms). Vorher/nachher: `docs/aufloesung-bitrate.png`.
     Kontaktbögen unter `docs/effekt-*.png`.
-  - **Extremer FPS-Drop** (⌥⌘6, ab 1.7.8; Ausbruch **Kurzer FPS-Drop** ⌃⌥⌘8): dauernd nur wenige Bilder pro
+  - **Extremer FPS-Drop** (⌥⌘5, ab 1.7.8; Ausbruch **Kurzer FPS-Drop** ⌃⌥⌘8): dauernd nur wenige Bilder pro
     Sekunde, unregelmäßig (Stärke: ≈ 15 fps bei 0 % bis ≈ 3 fps bei 100 %, ab und zu fällt ein Bild aus), dazu
     zufällig längere Pausen mit Standbild (Häufigkeit: selten ≈ alle 20 s, oft ≈ alle 2 s; Länge 0,6–3 s je nach
     Stärke). Die Auflösung bleibt voll. Der Ausbruch (2–6 s) beginnt mit einer Pause, läuft mit niedriger Bildrate
     (eventuell noch eine Pause) und fängt sich im letzten Viertel. Gemessen (1080p): neue Bilder ≈ 1 ms (Kopie),
     gehaltene ≈ 0 ms. Kontaktbogen mit Zeitleiste: `docs/effekt-fps-drop.png`.
-  - **Fehlender Keyframe** (⌥⌘7, ab 1.7.8; Ausbruch **Kurz kein Keyframe** ⌃⌥⌘9; ab 1.7.10 überarbeitet): es fehlt
+  - **Fehlender Keyframe** (⌥⌘6, ab 1.7.8; Ausbruch **Kurz kein Keyframe** ⌃⌥⌘9; ab 1.7.10 überarbeitet): es fehlt
     nur der Keyframe, alles andere läuft weiter. Die P-Frames wenden Bewegung (je Makroblock) und Änderungen des
     Livebilds fortlaufend auf eine falsche Referenz an – grau (wie ein Decoder ohne Referenz) oder ein 2–4 s altes
     Bild: das Bild lebt mit, aber auf falscher Basis (graue und verschmierte Flächen, Geisterkanten, wo sich etwas
     bewegt). Kein Hänger, keine zusätzlichen Störungen, keine nach und nach einlaufenden richtigen Blöcke; mit dem
     nächsten ankommenden Keyframe ist das Bild schlagartig sauber.
-    - **Dauereffekt (⌥⌘7):** solange er an ist, wird jeder Keyframe übersprungen, der Fehler baut sich durchgehend
+    - **Dauereffekt (⌥⌘6):** solange er an ist, wird jeder Keyframe übersprungen, der Fehler baut sich durchgehend
       weiter auf. Ausschalten: der nächste Keyframe kommt, sofort sauber (⌥⌘0 ebenso). Stärke: wie stark die
       Bewegung das falsche Bild verschiebt (wirkt live); kein Häufigkeit-Regler mehr.
     - **Ausbruch (⌃⌥⌘9):** Einstellung **Übersprungene Keyframes** (1–5, Standard 1; gespeichert unter
@@ -250,7 +243,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     `datamosh.smearDuration`; der Ausbruch wird so lang wie nötig, im Übergang endet es spätestens kurz vor dessen
     Ende). Die Stärke des Ausbruchs senkt zusätzlich die Bitrate. Vorbild: DatamoshLive (geikha) und Datamosh Studio,
     die echte Encoder/Decoder (WebCodecs) mit verworfenen Keyframes und wiederholten Delta-Frames nutzen; kein Code
-    übernommen (GPL-3.0 bzw. ohne Lizenzangabe). „Fehlender Keyframe“ (⌥⌘7/⌃⌥⌘9) läuft ab 1.7.11 auf derselben
+    übernommen (GPL-3.0 bzw. ohne Lizenzangabe). „Fehlender Keyframe“ (⌥⌘6/⌃⌥⌘9) läuft ab 1.7.11 auf derselben
     Emulation. Gemessen (1080p): Klassisch Mittel 4,9 ms / p95 7,0 ms, 4× 6,2 / 8,8 ms, 20× 10,5 / 15,8 ms,
     Paketverlust 5,5 / 7,7 ms. Kontaktbogen: `docs/datamosh-live.png` (älter: `docs/datamosh-stile.png`).
     Ab 1.7.12 steht der Regler **Bitrate** oben in den Datamosh-Optionen und zeigt kbit/s (50 kbit/s … 3 Mbit/s,
@@ -267,7 +260,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     0,5; 0 % = eingefrorene Blockreihen), **Farbfehler** (`datamosh.lossColor`, 0,3), **Ganze Bildstreifen (Slices)**
     (`datamosh.lossSlices`, aus), **Kaputte Keyframes** (`datamosh.lossKeyframes`, an). Gemessen (1080p, Ausbruch):
     Mittel 5,6–6,5 ms, p95 8,3–9,5 ms. Kontaktbogen mit Zeitleiste: `docs/datamosh-paketverlust.png`.
-  - **Niedrige Bitrate** (⌥⌘8, ab 1.7.12; Ausbruch **Bitrate-Einbruch** ⌃⌥⌘0): was ein Encoder bei zu wenig Bitrate
+  - **Niedrige Bitrate** (⌥⌘7, ab 1.7.12; Ausbruch **Bitrate-Einbruch** ⌃⌥⌘0): was ein Encoder bei zu wenig Bitrate
     macht – kein Datamosh, die Keyframes kommen. Eigene Encoder-Emulation (`LowBitrateCodec`, CPU, auf den Bausteinen
     von `CodecMosh`): Arbeitsauflösung je nach Bitrate 576 … 180 Zeilen (gewechselt an einem Keyframe), Keyframe alle
     2–3 s, dazwischen Delta-Frames mit Bewegungssuche je 16-px-Makroblock gegen das *dekodierte* Bild (geschlossene
