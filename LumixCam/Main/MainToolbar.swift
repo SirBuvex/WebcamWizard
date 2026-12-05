@@ -55,7 +55,7 @@ struct MainToolbarRow: View {
             SendStatusPill()
             Spacer(minLength: 8)
             FormatMenu().fixedSize()
-            PassepartoutControlGroup().fixedSize()
+            PassepartoutControlGroup(drawsCapsule: true).fixedSize()
             FreezeLiveButton(size: .compact, showsShortcut: false)
             EffectsToolbarMenu().fixedSize()
             ExposureToolbarButton()
@@ -188,7 +188,9 @@ struct PassepartoutToggle: View {
         }
     }
 
-    private var help: String {
+    private var help: String { Self.helpText(model) }
+
+    static func helpText(_ model: AppModel) -> String {
         "Passe-partout \(model.passepartout ? "aus" : "an") – \(AppShortcut.passepartout.label). Balken zeigen ein Fenster im Passe-partout-Format (\(model.passepartoutLabel)); Kameraformat und Kameraname bleiben gleich."
     }
 }
@@ -260,19 +262,62 @@ struct PassepartoutFormatMenu: View {
     }
 }
 
-/// Toolbar: passe-partout on/off (icon, highlighted while on) and its format menu as two buttons
-/// in one capsule with a divider, like "Teilen" and "Tags" in the Finder. Under Liquid Glass
-/// (macOS 26) the control group is one glass capsule of its own; on macOS 14/15 it is drawn as
-/// joined segments.
+/// Toolbar: passe-partout on/off and its format menu as two segments in one capsule with a thin
+/// divider, like "Teilen | Tags" in the Finder. Drawn by hand: a ControlGroup shows no divider
+/// under Liquid Glass and its on state is hard to see. On: the icon segment is filled with the
+/// accent color (white icon), the format in primary color. Off: no fill, icon and format dimmed.
+/// From macOS 26 on the toolbar puts its glass capsule around it; on macOS 14/15 (and in the
+/// offscreen toolbar row) it draws its own capsule.
 struct PassepartoutControlGroup: View {
+    @EnvironmentObject var model: AppModel
+    /// Draws its own capsule; nil: only where the toolbar has no Liquid Glass (macOS 14/15).
+    var drawsCapsule: Bool?
+
+    private var ownCapsule: Bool {
+        if let drawsCapsule { return drawsCapsule }
+        if #available(macOS 26.0, *) { return false }
+        return true
+    }
+
     var body: some View {
-        ControlGroup {
-            PassepartoutToggle(style: .toolbar)
-            PassepartoutFormatMenu(style: .segment)
-        } label: {
-            Label("Passe-partout", systemImage: "rectangle.center.inset.filled")
+        let on = model.passepartout
+        HStack(spacing: 0) {
+            Button {
+                model.passepartout.toggle()
+            } label: {
+                Image(systemName: "rectangle.center.inset.filled")
+                    .symbolRenderingMode(.monochrome)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .frame(width: 30, height: 22)
+                    .background {
+                        if on { Capsule().fill(Color.accentColor) }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 3)
+            .padding(.trailing, 5)
+            .help(PassepartoutToggle.helpText(model))
+            .accessibilityLabel("Passe-partout")
+            .accessibilityValue(on ? "an" : "aus")
+            .accessibilityAddTraits(on ? .isSelected : [])
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.22))
+                .frame(width: 1, height: 16)
+                .accessibilityHidden(true)
+
+            PassepartoutFormatMenu(style: .plain)
+                .padding(.leading, 6)
+                .padding(.trailing, 6)
         }
-        .help("Passe-partout an/aus und Passe-partout-Format")
+        .padding(.vertical, 2)
+        .background {
+            if ownCapsule { Capsule().fill(.quaternary.opacity(0.6)) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Passe-partout")
     }
 }
 

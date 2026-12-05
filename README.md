@@ -464,7 +464,7 @@ manche Apps (z. B. Discord) zeigen den alten Namen aber bis zu ihrem Neustart. D
 Das Platzhalterbild (ohne Bilder aus der App) zeigt das WebcamWizard-Symbol mit „Warte auf Kamerabild …“
 (Vorschau: `docs/platzhalter-16x9.png`, `docs/platzhalter-9x16.png`). Das Symbol liegt als
 `LumixCameraExtension/PlaceholderIcon.png` in der Erweiterung; nach Änderungen am App-Symbol neu erzeugen mit
-`"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" Icon/WebcamWizard.icon --export-image --output-file LumixCameraExtension/PlaceholderIcon.png --platform macOS --rendition Default --width 320 --height 320 --scale 2`
+`"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" Icon/Base.lproj/WebcamWizard.icon --export-image --output-file LumixCameraExtension/PlaceholderIcon.png --platform macOS --rendition Default --width 320 --height 320 --scale 2`
 (und die Build-Nummer der Erweiterung erhöhen).
 Weil sich die Erweiterung ändert, aktiviert WebcamWizard sie beim Start aus dem eigenen Bundle; danach ist eine neue
 Freigabe nötig, und `db.plist` nennt `/Applications/WebcamWizard.app` als Container.
@@ -489,8 +489,11 @@ bestätigen, App beenden und in den Papierkorb legen; nach einem Neustart ist di
 ## App-Symbol
 
 Das Symbol (Kamera, deren Blitz ein Spinnennetz ist, darüber ein Zauberstab) ist ein Icon-Composer-Dokument:
-`Icon/WebcamWizard.icon`. Die Ebenen liegen einzeln als SVG unter `docs/icon-layers/` (mit Anleitung und
+`Icon/Base.lproj/WebcamWizard.icon`. Die Ebenen liegen einzeln als SVG unter `docs/icon-layers/` (mit Anleitung und
 Generator-Skript), eine Vorschau unter `docs/WebcamWizard-icon-512.png`.
+Eine englische Variante liegt unter `Icon/en.lproj/WebcamWizard.icon`, wird aber nicht gebaut: actool kann zwei
+`.icon`-Dateien nicht als Sprachvarianten zusammenführen („Identical key for two renditions“), und macOS zeigt ein
+App-Symbol unabhängig von der Sprache. In `project.yml` ist deshalb nur das Base-Icon eingebunden.
 
 ## Prüfen
 
