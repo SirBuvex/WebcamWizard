@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Entry point: `-renderUI <folder>` renders the UI offscreen (no SwiftUI scenes, no windows on
@@ -38,12 +39,14 @@ final class AppModelOwner: ObservableObject {
 struct LumixCamApp: App {
     private static let designPreview = AppModelOwner.designPreview
 
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         ShutterDisplay.prepareDefaults()
     }
 
     var body: some Scene {
-        WindowGroup("WebcamWizard") {
+        WindowGroup("WebcamWizard", id: MainWindowOpener.windowID) {
             if Self.designPreview {
                 DesignPreviewRoot()
             } else if let model = AppModelOwner.shared.model {
@@ -52,21 +55,7 @@ struct LumixCamApp: App {
         }
         .windowResizability(Self.designPreview ? .contentSize : .automatic)
         .commands {
-            CommandGroup(after: .toolbar) {
-                Menu("Erscheinungsbild") {
-                    AppearancePicker()
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                }
-                AlignmentAidMenuItem()
-            }
-            CommandMenu("Effekte") {
-                EffectsMenuItems()
-            }
-            CommandGroup(before: .windowList) {
-                GlassTuningMenuButton()
-                Divider()
-            }
+            WebcamWizardCommands(model: AppModelOwner.shared.model)
         }
 
         Window("Glas-Tuning", id: GlassTuning.windowID) {
@@ -76,8 +65,40 @@ struct LumixCamApp: App {
         .defaultPosition(.topTrailing)
 
         Settings {
-            AppearanceSettingsView()
+            if let model = AppModelOwner.shared.model {
+                AppSettingsView()
+                    .appEnvironment(model)
+            } else {
+                // Design preview: no camera model, only the appearance settings.
+                AppearanceSettingsView()
+            }
         }
+
+        // Only with the real model (not in the design preview).
+        MenuBarExtra(isInserted: .constant(!Self.designPreview)) {
+            if let model = AppModelOwner.shared.model {
+                MenuBarContentView()
+                    .appEnvironment(model)
+            }
+        } label: {
+            if let model = AppModelOwner.shared.model {
+                MenuBarStatusLabel()
+                    .appEnvironment(model)
+            } else {
+                Image(systemName: MenuBarSymbol.symbolName)
+            }
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// Starts the parts that live outside the windows once per app run: the floating HUD (if "beim
+/// Start zeigen" is on) and the Dock badge.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let model = AppModelOwner.shared.model else { return }
+        HUDPanelController.shared.showAtLaunchIfNeeded(model: model)
+        DockBadgeController.shared.start(model: model)
     }
 }
 
