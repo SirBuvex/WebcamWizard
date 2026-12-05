@@ -286,7 +286,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     etwas ausgewählt ist, sendet ein einfacher Klick nichts. Löschen mit Entf/⌫, dem Knopf unter der Galerie oder
     Rechtsklick „X Freezes löschen …“; ab zwei Freezes kommt eine kurze Rückfrage. Wird der gerade gesendete Freeze
     gelöscht, geht der Stream mit dem eingestellten Übergang zurück zu Live.
-    Ablage: `~/Library/Application Support/com.lumixcam.LumixCam/Freezes/<ID>/` mit `info.json`, `thumb.jpg` und
+    Ablage: `~/Library/Application Support/com.webcamwizard.WebcamWizard/Freezes/<ID>/` mit `info.json`, `thumb.jpg` und
     den Bildern als JPEG-Folge (`0000.jpg` …). JPEG-Folge statt HEVC/MOV, weil die Ping-Pong-Schleife jedes Bild
     direkt (auch rückwärts) braucht; die Lumix-JPEGs werden unverändert übernommen.
   - **Grenzen für Speicher und CPU:** Der Ringpuffer läuft nur, wenn „Kurze Schleife“ gewählt ist, und hält höchstens
@@ -469,6 +469,23 @@ Das Platzhalterbild (ohne Bilder aus der App) zeigt das WebcamWizard-Symbol mit 
 Weil sich die Erweiterung ändert, aktiviert WebcamWizard sie beim Start aus dem eigenen Bundle; danach ist eine neue
 Freigabe nötig, und `db.plist` nennt `/Applications/WebcamWizard.app` als Container.
 
+### Neue Bundle-IDs com.webcamwizard (App 1.7.18, Erweiterung 1.3.2 Build 10)
+
+App, Erweiterung und App Group heißen jetzt `com.webcamwizard.WebcamWizard`,
+`com.webcamwizard.WebcamWizard.CameraExtension` und `<Team-ID>.com.webcamwizard.WebcamWizard` (vorher
+`com.lumixcam.LumixCam…`). Der Mach-Service der Erweiterung ergibt sich daraus (`<Team-ID>.<ID der Erweiterung>`) und
+liegt damit wie verlangt unter der App Group. Für macOS ist das eine **neue** App mit einer **neuen** Erweiterung:
+Einstellungen, Kamera-Berechtigung und Freezes der alten ID werden nicht übernommen (keine Migration), die neue
+Erweiterung braucht einmal „Installieren“ (Einstellungen → Virtuelle Kamera) und die Freigabe in den Systemeinstellungen.
+Ein automatisches Update gibt es dafür nicht, weil keine Erweiterung mit der neuen ID installiert ist.
+
+Die Geräte- und Stream-UUIDs der virtuellen Kameras sind unverändert, damit Videocall-Apps ihre Auswahl behalten.
+Deshalb die **alte Erweiterung `com.lumixcam.LumixCam.CameraExtension` entfernen**, sonst bieten zwei Erweiterungen
+Kameras mit denselben UUIDs an. Abmelden kann sie nur eine App, die sie enthält, also ein Build mit der alten ID
+(bis 1.7.17): diesen nach /Programme legen, starten, Einstellungen → Virtuelle Kamera → „Entfernen“, Passwort
+bestätigen, App beenden und in den Papierkorb legen; nach einem Neustart ist die alte Erweiterung weg
+(`systemextensionsctl list`). Danach kann auch `/Applications/LumixCam.app` weg.
+
 ## App-Symbol
 
 Das Symbol (Kamera, deren Blitz ein Spinnennetz ist, darüber ein Zauberstab) ist ein Icon-Composer-Dokument:
@@ -502,4 +519,4 @@ Diagnose mit `lumix-probe` (die App vorher beenden, es darf nur eine App mit der
 | Wert springt zurück, orangener Hinweis | Die Kamera hat den Wert abgelehnt (z. B. außerhalb des erlaubten Bereichs). |
 | Webcam fehlt in der Quellen-Liste | Kamera-Zugriff für WebcamWizard erlauben (Systemeinstellungen → Datenschutz & Sicherheit → Kamera). Die eigenen „WebcamWizard …“-Kameras sind absichtlich ausgeblendet. |
 | „WebcamWizard …“ fehlt in Apps | Erweiterung installiert und erlaubt? App in /Programme? Videocall-App nach der Freigabe neu starten. Es erscheinen die Kamera der gewählten Voreinstellung sowie „WebcamWizard Preset A (…)“ und „… Preset B (…)“ (in der App: Eigene Kamera A/B). |
-| Logs der Erweiterung | `log stream --predicate 'subsystem == "com.lumixcam.LumixCam.CameraExtension"'` |
+| Logs der Erweiterung | `log stream --predicate 'subsystem == "com.webcamwizard.WebcamWizard.CameraExtension"'` |
