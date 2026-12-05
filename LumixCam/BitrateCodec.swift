@@ -39,6 +39,10 @@ final class LowBitrateCodec {
         return "\(Int((k / step).rounded() * step)) kbit/s"
     }
 
+    /// Bitrate a call on a weak line sends at a picture height (lines): about 800 kbit/s at
+    /// 720 lines, 260 kbit/s at 360, 60 kbit/s at 144 ("Schlechte Auflösung").
+    static func kbps(height h: Double) -> Double { 800 * pow(max(h, 16) / 720, 1.6) }
+
     /// Working height for a bitrate (nearest tier of 180 · (kbps/50)^0.42).
     static func tierHeight(kbps k: Double) -> Int {
         let h = 180 * pow(max(k, minKbps) / minKbps, 0.42)
@@ -75,15 +79,16 @@ final class LowBitrateCodec {
         rng = SplitMix64(seed: seed ^ 0xB17_0000_0000_0001)
     }
 
-    /// The live picture `b` (covers `rect`) at `kbps` (≈ 30 frames a second).
-    func frame(_ b: CIImage, kbps: Double, now: Double) -> CIImage {
+    /// The live picture `b` (covers `rect`) at `kbps` (≈ 30 frames a second). `height`: working
+    /// height fixed by the caller ("Schlechte Auflösung": the rung, any value), else from the rate.
+    func frame(_ b: CIImage, kbps: Double, now: Double, height fixed: Int? = nil) -> CIImage {
         let k = min(max(kbps, Self.minKbps * 0.5), Self.maxKbps * 1.5)
-        let wantH = min(Self.tierHeight(kbps: k), Int(rect.height))
+        let wantH = min(fixed.map { max($0 / 2 * 2, 16) } ?? Self.tierHeight(kbps: k), Int(rect.height))
         let wantTier = Self.tiers.firstIndex(of: wantH)
         let haveTier = Self.tiers.firstIndex(of: height)
         // A new resolution needs a keyframe: at the next one, or at once when far off.
         var keyframe = !started || now >= nextKeyframe || now < nextKeyframe - 4
-        if wantH != height, keyframe || wantTier == nil || haveTier == nil || abs(wantTier! - haveTier!) >= 2 {
+        if wantH != height, fixed != nil || keyframe || wantTier == nil || haveTier == nil || abs(wantTier! - haveTier!) >= 2 {
             resize(height: wantH)
             keyframe = true
         }
