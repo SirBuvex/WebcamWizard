@@ -158,6 +158,9 @@ private struct FreezeTransitionRows: View {
             }
             .help("Gilt für alle Übergänge „Schlechte Verbindung“: links realistisch und kurz gestört, rechts mehr Aussetzer, längere Hänger, gröbere Artefakte.")
         }
+        if transition.kind == .datamosh {
+            DatamoshOptionsRows(inTransition: true)
+        }
         TransitionTestRow(title: "Testen", systemImage: "play.circle", test: test)
     }
 }

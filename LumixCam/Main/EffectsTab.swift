@@ -89,9 +89,7 @@ private struct EffectSettingRow: View {
         .help(kind.summary + (kind.shortcutLabel.isEmpty ? "" : " Umschalten mit \(kind.shortcutLabel)."))
         if setting.wrappedValue.enabled {
             EffectPercentSlider(title: "Stärke", value: setting.strength)
-                .help(kind == .lowResolution ? "Wie weit die Auflösung heruntergeregelt ist: von etwa 720p (0 %) bis etwa 144p (100 %)."
-                      : kind == .connPermanent ? "Wie unscharf das Bild bleibt: etwa 360p (0 %) bis 144p (100 %). Während der Effekt läuft, folgt das Bild dem Regler gleitend in etwa einer halben Sekunde."
-                      : "Wie stark der Effekt ist.")
+                .help(kind.strengthHelp)
             if kind == .lowResolution {
                 Toggle("Schwankend", isOn: setting.fluctuating)
                     .help("Die Auflösung wechselt in Stufen, wie bei einer adaptiven Bitrate: plötzlich schlechter, langsam wieder besser.")
@@ -118,11 +116,12 @@ private struct BurstSettingRow: View {
         let setting = effects.binding(kind)
         DisclosureGroup(isExpanded: $expanded) {
             EffectPercentSlider(title: "Stärke", value: setting.strength)
-                .help(kind == .connBreakdown
-                    ? "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang der Hänger ist und wie lange es schlecht bleibt."
-                    : "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
+                .help(kind.strengthHelp)
             EffectPercentSlider(title: "Häufigkeit", value: setting.frequency)
                 .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
+            if kind == .connDatamosh {
+                DatamoshOptionsRows()
+            }
         } label: {
             HStack(spacing: 6) {
                 Toggle(isOn: setting.enabled) {
@@ -144,7 +143,7 @@ private struct BurstSettingRow: View {
     }
 }
 
-private struct EffectPercentSlider: View {
+struct EffectPercentSlider: View {
     let title: String
     @Binding var value: Double
 
@@ -158,6 +157,43 @@ private struct EffectPercentSlider: View {
             }
         } label: {
             Text(title)
+        }
+    }
+}
+
+/// Options of the datamosh (style; for "Bewegungs-Verschmieren" its strength and duration), one
+/// setting for the burst ⌃⌥⌘5 and the freeze transition "Datamosh".
+struct DatamoshOptionsRows: View {
+    @AppStorage(DatamoshOptions.styleKey) private var style = DatamoshStyle.classic
+    @AppStorage(DatamoshOptions.smearKey) private var smear = 0.5
+    @AppStorage(DatamoshOptions.smearDurationKey) private var smearDuration = DatamoshOptions.smearDurationDefault
+    /// In the freeze transition the mosh ends with the transition at the latest.
+    var inTransition = false
+
+    var body: some View {
+        Picker("Datamosh-Stil", selection: $style) {
+            ForEach(DatamoshStyle.allCases) { Text($0.label).tag($0) }
+        }
+        .help("Gilt für den Ausbruch „Datamosh“ und den Freeze-Übergang „Datamosh“.")
+        TransitionSummary(text: style.summary)
+        if style == .smear {
+            EffectPercentSlider(title: "Verschmieren", value: $smear)
+                .help("Wie weit die Pixel mit der Bewegung weiterwandern und wie lange die Bewegung nachwirkt.")
+            LabeledContent {
+                HStack {
+                    Slider(value: $smearDuration, in: DatamoshOptions.smearDurationRange)
+                    Text(smearDuration.formatted(.number.precision(.fractionLength(1))) + " s")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            } label: {
+                Text("Mosh-Dauer")
+                    .onTapGesture(count: 2) { smearDuration = DatamoshOptions.smearDurationDefault }
+            }
+            .help("Wie lange die Pixel wandern, bis ein Keyframe das Bild sauber macht"
+                  + (inTransition ? " – im Übergang höchstens bis kurz vor seinem Ende." : ". Der Ausbruch wird so lang wie nötig.")
+                  + " Doppelklick: \(DatamoshOptions.smearDurationDefault.formatted(.number.precision(.fractionLength(1)))) s")
         }
     }
 }
