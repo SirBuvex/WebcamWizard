@@ -156,14 +156,16 @@ struct FrameRateDrop {
 
 // MARK: Fehlender Keyframe
 
-/// One episode of a missing keyframe: the decoder has no valid reference (a grey picture, or a
-/// stale one from seconds ago), so the following P-frames paint their motion and residue on it –
-/// grey and smeared areas, ghost edges where something moved, single macroblocks at wrong places.
-/// Intra-coded blocks bring patches of the right picture that stay; with the next keyframe the
-/// picture is clean at once. Burst: first a hang on the picture of the start.
+/// One episode of a missing keyframe: only the keyframe is lost, everything else keeps running.
+/// The decoder has no valid reference (a grey picture, or a stale one from seconds ago), so the
+/// following P-frames apply the live motion (per macroblock) and residue to it – the picture lives
+/// along on the wrong base: grey and smeared areas, ghost edges where something moves. No hang, no
+/// extra disturbances, no patches of the right picture; with the next keyframe it is clean at once.
+/// (`hang` stays available but the effects pass 0.)
 final class KeyframeLossRun {
     let seed: UInt64
-    let strength: Double
+    /// 0 … 1; may change while it runs (the continuous effect follows its slider).
+    var strength: Double
     /// Seconds the picture hangs before (burst; 0: none).
     let hang: Double
     /// Seconds from the start to the keyframe (clean from then on).
@@ -172,7 +174,6 @@ final class KeyframeLossRun {
     private var held: CIImage?
     private var accumulator: CIImageAccumulator?
     private var previous: CIImage?
-    private var frameIndex: UInt64 = 0
     /// Per run: grey or stale reference, tint, vector scale.
     private let greyReference: Bool
     private let variant: Double
@@ -186,12 +187,20 @@ final class KeyframeLossRun {
         greyReference = stale == nil || rng.unit() < 0.55
         self.stale = stale
         self.hang = min(hang, duration * 0.4)
-        keyframe = max(duration * (0.94 + 0.04 * rng.unit()), self.hang + 0.2)
+        // A burst ends with its last frame (the next keyframe); continuous: `.infinity`.
+        keyframe = max(duration, self.hang + 0.2)
     }
 
-    /// Length of an episode: 0.8 s (0 %) … 3.5 s (100 %), ±25 %.
-    static func duration(strength s: Double, random u: Double) -> Double {
-        (0.8 + 2.7 * min(max(s, 0), 1)) * (0.75 + 0.5 * u)
+    /// Keyframe interval of the stream: 0.8 s (0 %) … 3.5 s (100 %).
+    static func keyframeInterval(strength s: Double) -> Double { 0.8 + 2.7 * min(max(s, 0), 1) }
+
+    /// Skipped keyframes of the burst ⌃⌥⌘9 (setting, 1 … 5).
+    static let skippedRange = 1 ... 5
+
+    /// A burst with `skipped` missing keyframes: wrong reference for that many intervals (±10 %),
+    /// clean with the next keyframe.
+    static func duration(strength s: Double, skipped: Int, random u: Double) -> Double {
+        keyframeInterval(strength: s) * Double(min(max(skipped, skippedRange.lowerBound), skippedRange.upperBound)) * (0.9 + 0.2 * u)
     }
 
     var reference: String { greyReference ? "grau" : "alt" }
@@ -220,9 +229,6 @@ final class KeyframeLossRun {
             if previous == nil { previous = held ?? b }
         }
         guard let acc = accumulator, let prev = previous else { return b }
-        frameIndex &+= 1
-        var rng = SplitMix64(seed: seed ^ (frameIndex &* 0x9E37_79B9_7F4A_7C15))
-        let q = min(max((t - hang) / max(keyframe - hang, 0.1), 0), 1)
         // Motion vectors per macroblock drag the wrong reference.
         let map = Mosh.motionMap(b, prev, r, blur: 6 * w / 1920, block: mb)
         var out = acc.image().clampedToExtent()
@@ -230,17 +236,6 @@ final class KeyframeLossRun {
             .cropped(to: r)
         // Residue: where the picture changes, the change is painted on top (ghost edges).
         out = Mosh.addResidue(out, b: b, prev: prev, r)
-        // Intra-coded blocks: patches of the right picture arrive and stay (more towards the end).
-        let share = (0.0015 + 0.005 * (1 - 0.6 * s)) * (0.4 + 1.6 * q)
-        out = FreezeTransitionRenderer.blockMix(b, out, r, keep: share, block: mb, rng: &rng)
-        // Block errors: a few macroblocks copied from a wrong place.
-        if rng.unit() < 0.35 + 0.4 * s {
-            let moved = out.clampedToExtent()
-                .transformed(by: CGAffineTransform(translationX: mb * CGFloat((rng.signed() * 4).rounded()),
-                                                   y: mb * CGFloat((rng.signed() * 3).rounded())))
-                .cropped(to: r)
-            out = FreezeTransitionRenderer.blockMix(moved, out, r, keep: 0.004 + 0.02 * s, block: mb * (rng.unit() < 0.5 ? 1 : 2), rng: &rng)
-        }
         acc.setImage(Mosh.clamp(out, r))
         previous = b
         return acc.image()
