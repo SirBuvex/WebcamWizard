@@ -7,6 +7,8 @@ struct EffectsTab: View {
     @ObservedObject var effects = LiveEffectsController.shared
     /// Same key as the old effects section, so the folded state carries over.
     @AppStorage("liveEffect.connectionGroupExpanded") private var connectionExpanded = false
+    /// Bursts whose options start unfolded (for renders; the app starts with all folded).
+    var expandedBursts: Set<LiveEffectKind> = []
 
     private var continuous: [LiveEffectKind] {
         LiveEffectKind.allCases.filter { !LiveEffectKind.connectionBursts.contains($0) }
@@ -35,7 +37,7 @@ struct EffectsTab: View {
                 Section {
                     DisclosureGroup(isExpanded: $connectionExpanded) {
                         ForEach(LiveEffectKind.connectionBursts) { kind in
-                            BurstSettingRow(kind: kind)
+                            BurstSettingRow(kind: kind, initiallyExpanded: expandedBursts.contains(kind))
                         }
                     } label: {
                         let on = LiveEffectKind.connectionBursts.filter { effects.shown.contains($0) }.count
@@ -110,7 +112,12 @@ private struct EffectSettingRow: View {
 private struct BurstSettingRow: View {
     let kind: LiveEffectKind
     @ObservedObject var effects = LiveEffectsController.shared
-    @State private var expanded = false
+    @State private var expanded: Bool
+
+    init(kind: LiveEffectKind, initiallyExpanded: Bool = false) {
+        self.kind = kind
+        _expanded = State(initialValue: initiallyExpanded)
+    }
 
     var body: some View {
         let setting = effects.binding(kind)

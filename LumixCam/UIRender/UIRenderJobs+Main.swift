@@ -73,6 +73,13 @@ extension UIRenderJob {
                     UserDefaults.standard.set(true, forKey: "liveEffect.connectionGroupExpanded")
                 })
             },
+            // Tab "Effekte" with the burst "Datamosh" unfolded: style picker with the smear sliders.
+            UIRenderJob("main-sidebar-effekte-datamosh", size: CGSize(width: 380, height: 1500), scenario: .lumixLive,
+                        appearances: [.light, .dark]) { _ in
+                UserDefaults.standard.set(true, forKey: "liveEffect.connectionGroupExpanded")
+                UserDefaults.standard.set(DatamoshStyle.smear.rawValue, forKey: DatamoshOptions.styleKey)
+                return AnyView(EffectsTab(expandedBursts: [.connDatamosh]))
+            },
 
             // Toolbar popover "Belichtung": the wheels have Liquid Glass, which only the
             // ImageRenderer draws (see `UIRenderJob.Capture`); the window capture shows the pickers.
