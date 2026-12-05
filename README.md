@@ -46,7 +46,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Schwebende Steuerung (HUD) ein/aus | ⇧⌘H |
 | Protokoll ein/aus | ⌥⌘L |
 | Seitenleiste: Kamera / Bild / Freeze / Effekte | ⌘1 / ⌘2 / ⌘3 / ⌘4 |
-| Effekt an/aus: Schlechter Empfang, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung | ⌥⌘1 … ⌥⌘5 |
+| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung | ⌥⌘1 … ⌥⌘5 |
 | Alle Effekte aus (bricht auch laufende Ausbrüche ab) | ⌥⌘0 |
 | Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge) | ⌃⌥⌘1 … |
 | Einstellungen | ⌘, |
@@ -63,7 +63,7 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Eigene Kamera A/B | Zwei frei einstellbare Kameraformate. Im Call heißen sie „WebcamWizard Preset A (…)“ bzw. „… Preset B (…)“. |
 | Hänger | Dauereffekt: das Bild bleibt ab und zu kurz hängen (früher „Einfrieren-Fake“). |
 | Ausbruch | Einmaliger Effekt der Gruppe „Schlechte Verbindung“: Hänger, Artefakte, dann sauber zurück. |
-| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Schlechter Empfang, Glitch, VHS, Hänger, Schlechte Auflösung). |
+| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Verbindung bricht ein, Glitch, VHS, Hänger, Schlechte Auflösung). |
 | Ausrichthilfe | Nur in der Vorschau: Live-Bild mit dem Freeze darüber, um sich vor „Zurück zu Live“ auszurichten. |
 | Fokusmodus | AFS / AFC / AFF / MF der Lumix. |
 | AF-Modus | Wo die Kamera scharfstellt: Verfolgung, gesamtes Feld, Zone, 1-Feld oder Punkt. |
@@ -136,12 +136,17 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     16-Zeilen-Raster der Sendestufe, grob von oben nach unten, einzelne Slices kommen verspätet, der Rest bleibt
     eingefroren (keine bunten Blöcke mehr). Das neue Bild ist dabei klein und echt JPEG-komprimiert und wird in ein
     bis zwei Stufen scharf. **Netz erholt sich**: Hänger, Keyframe in niedriger Stufe (oft als Slices), Qualität
-    steigt, dann sichtbare Auflösungssprünge bis zur vollen Schärfe; am besten mit 2–3 s Dauer. Jeder Übergang
+    steigt, dann sichtbare Auflösungssprünge bis zur vollen Schärfe; am besten mit 2–3 s Dauer. Ab 1.7.4 beim
+    Zurück zu Live mit **Vorlauf** (Regler „Vorlauf“, 0–8 s, Standard 3 s, gespeichert unter
+    `freezeRecoveryPreroll`): erst bricht das Netz im laufenden Freeze ein (Drops, Hänger, Stufen herunter bis
+    unscharf), dann die Erholung ins Livebild. Läuft gerade „Verbindung bricht ein“ (Dauereffekt ⌥⌘1 oder ein
+    Ausbruch ⌃⌥⌘7), entfällt der Vorlauf: die Erholung startet auf dessen Stufe und schaltet den Effekt aus, das
+    Livebild ist danach sauber. Zeitleiste mit und ohne Effekt: `docs/netz-erholt-vorlauf.png`. Jeder Übergang
     der Gruppe läuft jedes Mal anders (Zufalls-Seed: Tempo ±25 %, Länge des Hängers, Stufen, Slices, Anzahl
     Streifen/Bereiche). Kontaktbögen: `docs/neuaufbau-bloecke-neu.png`, `docs/erholung-uebergang.png`,
     `docs/verbindung-varianten.png`.
 - **Effekte** (ab 1.6.7, Tab „Effekte“, Live-Kopf, HUD und Menü „Effekte“): Dauereffekte auf dem gesendeten
-  Bild – **Schlechter Empfang** (⌥⌘1), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Hänger** (⌥⌘4, das
+  Bild – **Verbindung bricht ein** (⌥⌘1, ab 1.7.4; ersetzt „Schlechter Empfang“), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Hänger** (⌥⌘4, das
   Bild hängt zufällig kurz); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
   1–2 s). Sie wirken vor dem Passe-partout (die Balken bleiben sauber), für jede Quelle und auch während eines
   Freeze. Beim Start der App sind alle aus (nur Stärke/Häufigkeit werden gespeichert). Solange einer an ist, zeigt die
@@ -160,17 +165,19 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     etwa 360p (Stärke 0 %) bzw. 144p (100 %), mit vereinzelten Hängern; es bleibt eine Weile schlecht
     (Qualität pumpt) und erholt sich in Stufen. Dauer etwa 10–18 s, jedes Mal anders (Anzahl und Länge der
     Drops, Hänger, Stufenfolge, Tempo). Kontaktbögen: `docs/verbindung-bricht-ein.png`, `docs/verbindung-varianten.png`.
-    Option **Dauerhaft** (ab 1.7.3, gespeichert; beim Start ist der Effekt trotzdem aus): Einschalten bzw. ⌃⌥⌘7
-    löst den Einbruch wie oben aus, danach bleibt die Verbindung schlecht, bis du sie beendest – instabil um die
-    Stufe der Stärke (eine Stufe besser bis zwei schlechter): Qualität pumpt, kurze Drops, mal stockende Bildrate,
-    ab und zu ein längerer Hänger, ein weiterer Einbruch eine Stufe tiefer (Hänger, Keyframe oft Slice für Slice)
-    oder eine teilweise Erholung eine Stufe höher; jedes Mal anders (Zufalls-Seed). Der Häufigkeit-Regler steuert,
-    wie unruhig (selten: Stufenwechsel etwa alle 8–20 s; oft: alle 2–5 s, ständig Drops). Erneut ⌃⌥⌘7 oder
-    Ausschalten: Erholung in Stufen wie beim Ausschalten von ⌥⌘5 (der Hinweis „EFFEKT AKTIV“ bleibt, bis sie fertig
-    ist); ⌥⌘0 ist sofort sauber. **Abgrenzung:** „Schlechte Auflösung“ (⌥⌘5) ist ruhig heruntergeregelt (feste
-    oder langsam schwankende Auflösung, kaum Hänger), „Verbindung bricht ein – dauerhaft“ ist ein instabiles Netz.
-    Gemessen (1080p, M-Mac, 2 × 62 s): Mittel 5,1 ms, p95 9,3 ms, max. 20–23 ms pro Bild. Kontaktbogen mit
-    Zeitleiste für zwei Seeds: `docs/einbruch-dauerhaft.png`.
+    Dauerhaft: der Dauereffekt unten.
+  - **Verbindung bricht ein** als Dauereffekt (⌥⌘1, ab 1.7.4, ersetzt „Schlechter Empfang“; der Übergang
+    „Schlechter Empfang“ bleibt): Einschalten löst den Einbruch wie beim Ausbruch aus, dann bleibt das Bild
+    unscharf auf der Stufe der Stärke (≈ 360p bei 0 % bis 144p bei 100 %), leicht lebendig – die Qualität
+    schwankt und pumpt, ab und zu ein kurzer Hänger (2–4 Bilder), keine weiteren Einbrüche, keine teilweisen
+    Erholungen. Der Häufigkeit-Regler steuert nur diese Unruhe (selten ≈ alle 10 s ein Hänger, oft ≈ alle 2 s).
+    Der Stärke-Regler wirkt live: das Bild gleitet in etwa 0,5–1 s auf die neue Unschärfe. Ausschalten (⌥⌘1):
+    Erholung in Stufen wie bei ⌥⌘5 (der Hinweis „EFFEKT AKTIV“ bleibt, bis sie fertig ist); ⌥⌘0 ist sofort
+    sauber. Jedes Mal anders (Zufalls-Seed). **Abgrenzung:** „Schlechte Auflösung“ (⌥⌘5) ist ruhig
+    heruntergeregelt (ohne Einbruch, feste oder langsam schwankende Auflösung), „Verbindung bricht ein“ ist ein
+    Netz, das wegbricht und unten bleibt. Alte Einstellungen von „Schlechter Empfang“ werden nicht übernommen.
+    Gemessen (1080p, M-Mac, 2 × 62 s): Mittel 6,2 ms, p95 9,9 ms, max. 14–32 ms pro Bild. Kontaktbogen mit
+    Zeitleiste für zwei Seeds (inkl. Stärke-Änderung): `docs/einbruch-dauerhaft.png`.
   - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt;
     Stärke ≈ 720p (0 %) bis ≈ 144p (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Ab 1.6.12 mit **echter
     JPEG-Kompression**: das verkleinerte Bild wird je Frame mit der Qualität der Stufe kodiert (ImageIO über
