@@ -97,7 +97,7 @@ private struct EffectSettingRow: View {
                     EffectPercentSlider(title: "Häufigkeit", value: setting.frequency)
                         .help(kind.frequencyHelp)
                 }
-            } else {
+            } else if kind.hasFrequency {
                 EffectPercentSlider(title: "Häufigkeit", value: setting.frequency)
                     .help(kind.frequencyHelp)
             }
@@ -121,6 +121,17 @@ private struct BurstSettingRow: View {
                 .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
             if kind == .connDatamosh {
                 DatamoshOptionsRows()
+            }
+            if kind == .connMissingKeyframe {
+                let n = setting.wrappedValue.skippedKeyframes
+                let seconds = KeyframeLossRun.keyframeInterval(strength: setting.wrappedValue.strength) * Double(n)
+                Stepper(value: setting.skippedKeyframes, in: KeyframeLossRun.skippedRange) {
+                    LabeledContent("Übersprungene Keyframes") {
+                        Text("\(n) · ≈ \(seconds.formatted(.number.precision(.fractionLength(1)))) s")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                .help("So viele Keyframes fehlen nacheinander: das Bild bleibt so viele Keyframe-Abstände (aus der Stärke, etwa 0,8–3,5 s je Abstand) auf falscher Referenz und wird erst mit dem nächsten ankommenden Keyframe schlagartig sauber.")
             }
         } label: {
             HStack(spacing: 6) {
