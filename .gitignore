@@ -1,0 +1,26 @@
+# Build-Artefakte
+build/
+.build/
+Packages/*/.build/
+DerivedData/
+.swiftpm/
+
+# Xcode-Nutzerdaten
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/xcuserdata/
+
+# macOS / Diagnose
+.DS_Store
+*.ips
+
+# Geheimnisse / Zertifikate
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+.env*
+
+# Proprietaeres Panasonic-SDK (Fremdlizenz, nicht weiterverteilen)
+LumixRemoteControlLibraryBeta1.00/
+LumixRemoteControlLibraryBeta1.00.zip

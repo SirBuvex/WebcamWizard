@@ -1,0 +1,88 @@
+# Xcode-Projekt erzeugen mit:  xcodegen generate
+# Eigene Team-ID unten bei DEVELOPMENT_TEAM eintragen (Xcode → Settings → Accounts).
+name: LumixCam
+options:
+  bundleIdPrefix: com.lumixcam
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: XJ89A43N8A
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.3.1"
+    CURRENT_PROJECT_VERSION: "8"
+    ENABLE_HARDENED_RUNTIME: YES
+
+packages:
+  LumixPTP:
+    path: Packages/LumixPTP
+
+targets:
+  LumixCam:
+    type: application
+    platform: macOS
+    sources:
+      - LumixCam
+      - Shared
+      - path: Icon/WebCam.icon
+        type: file
+        buildPhase: resources
+    dependencies:
+      - package: LumixPTP
+        product: LumixPTP
+      - target: LumixCameraExtension
+        embed: true
+    info:
+      path: LumixCam/Info.plist
+      properties:
+        CFBundleDisplayName: LumixCam
+        LSApplicationCategoryType: public.app-category.video
+        NSCameraUsageDescription: LumixCam steuert deine Lumix-Kamera über USB.
+        NSSystemExtensionUsageDescription: Stellt die Lumix-Kamera als Webcam für andere Apps bereit.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+    entitlements:
+      path: LumixCam/LumixCam.entitlements
+      properties:
+        com.apple.developer.system-extension.install: true
+        com.apple.security.device.camera: true
+        com.apple.security.application-groups:
+          - $(TeamIdentifierPrefix)com.lumixcam.LumixCam
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lumixcam.LumixCam
+        PRODUCT_NAME: LumixCam
+        # Only the app changed in 1.3.2: the extension keeps 1.3.1 (8), so no new approval is needed.
+        # Raise the base values above when the extension changes (the app updates it by its build number).
+        MARKETING_VERSION: "1.5"
+        CURRENT_PROJECT_VERSION: "13"
+        ASSETCATALOG_COMPILER_APPICON_NAME: WebCam
+
+  LumixCameraExtension:
+    type: system-extension
+    platform: macOS
+    sources: [LumixCameraExtension, Shared]
+    info:
+      path: LumixCameraExtension/Info.plist
+      properties:
+        CFBundleDisplayName: LUMIX GH7 Kamera
+        CFBundlePackageType: SYSX
+        NSSystemExtensionUsageDescription: Stellt die Lumix-Kamera als Webcam für andere Apps bereit.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CMIOExtension:
+          CMIOExtensionMachServiceName: $(TeamIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)
+    entitlements:
+      path: LumixCameraExtension/LumixCameraExtension.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - $(TeamIdentifierPrefix)com.lumixcam.LumixCam
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lumixcam.LumixCam.CameraExtension
+        PRODUCT_NAME: com.lumixcam.LumixCam.CameraExtension
+        SKIP_INSTALL: YES
