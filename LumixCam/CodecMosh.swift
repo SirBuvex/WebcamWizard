@@ -118,7 +118,7 @@ final class CodecMosh {
     }
 
     @discardableResult
-    private static func render(_ img: CIImage, _ r: CGRect, scale f: CGFloat, width: Int, height: Int, into buf: inout [UInt8]) -> Bool {
+    static func render(_ img: CIImage, _ r: CGRect, scale f: CGFloat, width: Int, height: Int, into buf: inout [UInt8]) -> Bool {
         let small = img.transformed(by: CGAffineTransform(translationX: -r.minX, y: -r.minY)
             .concatenating(CGAffineTransform(scaleX: CGFloat(width) / r.width, y: CGFloat(height) / r.height)))
         buf.withUnsafeMutableBytes { p in
@@ -129,7 +129,7 @@ final class CodecMosh {
     }
 
     /// Half-size luma (2×2 average of G-weighted RGB).
-    private static func luma(_ src: [UInt8], _ w: Int, _ h: Int, into out: inout [UInt8]) {
+    static func luma(_ src: [UInt8], _ w: Int, _ h: Int, into out: inout [UInt8]) {
         let lw = w / 2, lh = h / 2
         if out.count != lw * lh { out = [UInt8](repeating: 0, count: lw * lh) }
         src.withUnsafeBufferPointer { s in
