@@ -42,7 +42,7 @@ targets:
         LSApplicationCategoryType: public.app-category.video
         NSCameraUsageDescription: WebcamWizard nutzt Webcams als Bildquelle für die virtuelle Kamera und steuert deine Lumix-Kamera über USB.
         NSCameraUseContinuityCameraDeviceType: true
-        NSSystemExtensionUsageDescription: Stellt die Lumix-Kamera als Webcam für andere Apps bereit.
+        NSSystemExtensionUsageDescription: Stellt den WebcamWizard als Webcamoutput für andere Apps bereit.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
     entitlements:

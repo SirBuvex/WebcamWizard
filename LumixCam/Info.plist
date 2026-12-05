@@ -27,6 +27,6 @@
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSSystemExtensionUsageDescription</key>
-	<string>Stellt die Lumix-Kamera als Webcam für andere Apps bereit.</string>
+	<string>Stellt den WebcamWizard als Webcamoutput für andere Apps bereit.</string>
 </dict>
 </plist>
