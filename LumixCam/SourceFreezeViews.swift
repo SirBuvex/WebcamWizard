@@ -181,9 +181,20 @@ struct FreezeSection: View {
             }
         }
         Picker("Übergang", selection: $model.freezeTransition.kind) {
-            ForEach(FreezeTransitionKind.allCases) { Text($0.label).tag($0) }
+            ForEach(FreezeTransitionKind.Category.allCases, id: \.self) { category in
+                let items = FreezeTransitionKind.allCases.filter { $0.category == category }
+                if category == .standard {
+                    ForEach(items) { Text($0.label).tag($0) }
+                } else {
+                    Section(category.rawValue) {
+                        ForEach(items) { Text($0.label).tag($0) }
+                    }
+                }
+            }
         }
         .help("Beim Senden eines gespeicherten Freeze und beim Zurück zu Live. Ein gerade aufgenommener Freeze wechselt immer sofort.")
+        Text(model.freezeTransition.kind.summary)
+            .font(.caption).foregroundStyle(.secondary)
         if model.freezeTransition.kind != .cut {
             LabeledContent {
                 HStack {
@@ -196,6 +207,13 @@ struct FreezeSection: View {
                 Text("Dauer")
             }
         }
+        Button {
+            model.testFreezeTransition()
+        } label: {
+            Label("Übergang testen", systemImage: "play.circle")
+        }
+        .disabled(model.freezeActive || model.freezeTesting)
+        .help("Friert kurz das aktuelle Bild ein (ohne es in der Galerie zu speichern) und kehrt mit dem gewählten Übergang zu Live zurück – auch im Stream der virtuellen Kamera zu sehen.")
         Text("Format, Passe-partout mit Übergängen, LUT und Bildregler gelten auch für einen Freeze und lassen sich währenddessen ändern.")
             .font(.caption).foregroundStyle(.secondary)
 

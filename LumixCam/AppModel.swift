@@ -359,6 +359,9 @@ final class AppModel: ObservableObject {
     /// Gallery entry shown right now (also a fresh freeze once saved under the same ID).
     @Published private(set) var activeFreezeID: UUID?
     @Published private(set) var activeFreezeIsLoop = false
+    /// "Übergang testen" is running (a short unsaved freeze, then back to live).
+    @Published private(set) var freezeTesting = false
+    private var freezeTestToken = 0
     @Published var freezeMode = FreezeMode(rawValue: UserDefaults.standard.string(forKey: "freezeMode") ?? "") ?? .still {
         didSet { UserDefaults.standard.set(freezeMode.rawValue, forKey: "freezeMode"); configureRecorder() }
     }
@@ -1418,6 +1421,7 @@ extension AppModel {
         }
         stage.show(clip, transition: nil)
         stopTransitionDemo()
+        endFreezeTest()
         freezeActive = true
         activeFreezeID = clip.id
         activeFreezeIsLoop = clip.isLoop
@@ -1427,6 +1431,36 @@ extension AppModel {
                            : "Freeze: Standbild (\(clip.width)×\(clip.height)) – gespeichert als „\(name)“")
     }
 
+    /// "Übergang testen": freezes the current frame for a moment (not saved to the gallery), then
+    /// goes back to live with the chosen transition.
+    func testFreezeTransition() {
+        guard !freezeActive, !freezeTesting else { return }
+        guard let (raw, jpeg) = stage.latestLive() else {
+            append("Übergang testen: kein Live-Bild der Quelle vorhanden.")
+            return
+        }
+        let clip = FreezeClip(still: jpeg != nil ? raw : (JPEG.copy(raw) ?? raw), jpeg: jpeg)
+        stopTransitionDemo()
+        stage.show(clip, transition: nil)
+        freezeActive = true
+        activeFreezeID = nil
+        activeFreezeIsLoop = false
+        freezeTesting = true
+        freezeTestToken += 1
+        let token = freezeTestToken
+        append("Übergang testen: \(freezeTransition.kind.label)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.freezeTesting, self.freezeTestToken == token else { return }
+            self.goLive()
+            // Keep the button disabled until the transition has played.
+            let rest = self.freezeTransition.kind == .cut ? 0 : self.freezeTransition.duration
+            DispatchQueue.main.asyncAfter(deadline: .now() + rest) { [weak self] in
+                guard let self, self.freezeTestToken == token else { return }
+                self.freezeTesting = false
+            }
+        }
+    }
+
     /// Sends a saved freeze from the gallery (with the chosen transition).
     func sendFreeze(_ item: FreezeItem) {
         Task {
@@ -1434,6 +1468,7 @@ extension AppModel {
                 append("Freeze „\(item.name)“ ist nicht lesbar.")
                 return
             }
+            endFreezeTest()
             stopTransitionDemo()
             stage.show(clip, transition: freezeTransition)
             freezeActive = true
@@ -1446,11 +1481,19 @@ extension AppModel {
     /// Back to the live picture (with the chosen transition).
     func goLive() {
         guard freezeActive else { return }
+        let testing = freezeTesting
         stage.showLive(transition: freezeTransition)
         freezeActive = false
         activeFreezeID = nil
         activeFreezeIsLoop = false
-        append("Zurück zu Live")
+        if !testing { append("Zurück zu Live") }
+    }
+
+    /// A freeze or a gallery send takes over from a running transition test.
+    private func endFreezeTest() {
+        guard freezeTesting else { return }
+        freezeTesting = false
+        freezeTestToken += 1
     }
 
     func deleteFreeze(_ item: FreezeItem) {
