@@ -73,7 +73,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .lowResolution: "Das Bild hängt, dann kommt das neue grob und matschig und wird in wenigen Stufen scharf – wie bei knapper Bandbreite."
         case .datamosh: "Das Bild hängt, dann verschmiert die Bewegung des neuen Bilds die Pixel des alten, bis ein sauberes Bild alles ersetzt."
         case .frozenRegions: "Das Bild hängt, dann kommt das neue – nur einige Rechtecke bleiben noch alt und lösen sich nacheinander."
-        case .recovery: "Wie ein Netz, das sich erholt: Das Bild hängt, ein Keyframe bringt das neue Bild klein und voller Kompressionsartefakte, dann wird es in sichtbaren Stufen bis zur vollen Schärfe besser. Zurück zu Live bricht das Netz vorher im Freeze ein (Vorlauf) – oder übernimmt einen laufenden „Verbindung bricht ein“ und schaltet ihn aus."
+        case .recovery: "Wie ein Netz, das sich erholt: Das Bild hängt, ein Keyframe bringt das neue Bild klein und voller Kompressionsartefakte, dann wird es in sichtbaren Stufen bis zur vollen Schärfe besser. Zurück zu Live bricht das Netz vorher im Freeze ein (Vorlauf) – oder übernimmt einen laufenden „Kurzen Einbruch“ und beendet ihn."
         }
     }
 }
@@ -84,7 +84,7 @@ struct FreezeTransition: Equatable {
     /// "Netz erholt sich" back to live: seconds the connection first breaks down on the freeze
     /// (added before `duration`; 0: none). Set per switch, not stored here.
     var preroll = 0.0
-    /// "Netz erholt sich" taking over a running "Verbindung bricht ein": the height (lines) it was
+    /// "Netz erholt sich" taking over a running "Kurzer Einbruch": the height (lines) it was
     /// at; the recovery starts from there (no preroll). Set per switch.
     var fromHeight: Double?
     static let durationRange = 0.1 ... 3.0
@@ -809,7 +809,7 @@ struct CallScript {
         return Rebuild(start: start, end: end, stageHeight: stageHeight, slices: slices, drift: drift, driftUntil: start + 3 * frame)
     }
 
-    /// "Verbindung bricht ein": short drops (3–6, 2–5 frames each, irregular), a little stutter,
+    /// Breakdown ("Kurzer Einbruch", preroll, "Schlechte Auflösung"): short drops (3–6, 2–5 frames each, irregular), a little stutter,
     /// the long hang (20–45 frames), then the keyframe a rung or two lower (often slice by slice)
     /// and further rungs down to `target`, with single drops in between. `episode`: then it stays
     /// down for a while (quality pumping) and recovers to full (one burst of the effect).
@@ -1122,7 +1122,7 @@ extension FreezeTransitionRenderer {
     /// "Netz erholt sich": (preroll) the connection breaks down on the running freeze – drops,
     /// stutter, the long hang, rungs down to the blurry rung – then it hangs on the last of
     /// those pictures, a keyframe brings the new picture small and compressed, and it climbs in
-    /// rungs to full. `fromHeight`: a running "Verbindung bricht ein" hands over at that rung.
+    /// rungs to full. `fromHeight`: a running "Kurzer Einbruch" hands over at that rung.
     private func recovery(_ run: ConnectionRun, _ a: CIImage, _ b: CIImage, _ r: CGRect, elapsed: Double, duration: Double,
                           s: Double, preroll: Double, fromHeight: Double?) -> CIImage {
         let ladder = CallCodec.ladder
