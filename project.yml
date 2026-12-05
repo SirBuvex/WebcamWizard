@@ -27,7 +27,7 @@ targets:
     sources:
       - LumixCam
       - Shared
-      - path: Icon/WebCam.icon
+      - path: Icon/WebCamWizard.icon
         type: file
         buildPhase: resources
     dependencies:
@@ -38,9 +38,10 @@ targets:
     info:
       path: LumixCam/Info.plist
       properties:
-        CFBundleDisplayName: LumixCam
+        CFBundleDisplayName: WebCamWizard
         LSApplicationCategoryType: public.app-category.video
-        NSCameraUsageDescription: LumixCam steuert deine Lumix-Kamera über USB.
+        NSCameraUsageDescription: WebCamWizard nutzt Webcams als Bildquelle für die virtuelle Kamera und steuert deine Lumix-Kamera über USB.
+        NSCameraUseContinuityCameraDeviceType: true
         NSSystemExtensionUsageDescription: Stellt die Lumix-Kamera als Webcam für andere Apps bereit.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -54,12 +55,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lumixcam.LumixCam
-        PRODUCT_NAME: LumixCam
-        # Only the app changed in 1.3.2: the extension keeps 1.3.1 (8), so no new approval is needed.
+        # Visible name and bundle name "WebCamWizard.app"; bundle IDs, app group and the extension stay
+        # unchanged (settings, freezes and the approved extension are kept).
+        PRODUCT_NAME: WebCamWizard
+        # Only the app changes: the extension keeps 1.3.1 (8), so no new approval is needed.
         # Raise the base values above when the extension changes (the app updates it by its build number).
-        MARKETING_VERSION: "1.5"
-        CURRENT_PROJECT_VERSION: "13"
-        ASSETCATALOG_COMPILER_APPICON_NAME: WebCam
+        MARKETING_VERSION: "1.6"
+        CURRENT_PROJECT_VERSION: "14"
+        ASSETCATALOG_COMPILER_APPICON_NAME: WebCamWizard
 
   LumixCameraExtension:
     type: system-extension
