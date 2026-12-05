@@ -33,6 +33,8 @@
 		EFD1C6B433140F6794ED52F2 /* MatteTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 301D53533371BC76DB1FD982 /* MatteTransitions.swift */; };
 		A7F3C2D1E4B5968712345602 /* FreezeTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F3C2D1E4B5968712345601 /* FreezeTransitions.swift */; };
 		A7F3C2D1E4B5968712345702 /* LiveEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F3C2D1E4B5968712345701 /* LiveEffects.swift */; };
+		A7F3C2D1E4B5968712345802 /* AlignmentRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F3C2D1E4B5968712345801 /* AlignmentRenderer.swift */; };
+		A7F3C2D1E4B5968712345804 /* AlignmentAid.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F3C2D1E4B5968712345803 /* AlignmentAid.swift */; };
 		F4A86BCE4083561ECD1152C8 /* GlassTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4041FBA42159043F9C89AC4 /* GlassTuning.swift */; };
 		F702587D8EAD059AF610585F /* WebcamSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DA14323D6FEDB2B4CB31B0 /* WebcamSource.swift */; };
 		F768BFE2B3772D829AB23FA1 /* ExtensionProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F525A216E6E6EC02345BB3E7 /* ExtensionProvider.swift */; };
@@ -73,6 +75,8 @@
 		2B8DE6BBAEBC4B9A16A94E83 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		A7F3C2D1E4B5968712345601 /* FreezeTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreezeTransitions.swift; sourceTree = "<group>"; };
 		A7F3C2D1E4B5968712345701 /* LiveEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveEffects.swift; sourceTree = "<group>"; };
+		A7F3C2D1E4B5968712345801 /* AlignmentRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlignmentRenderer.swift; sourceTree = "<group>"; };
+		A7F3C2D1E4B5968712345803 /* AlignmentAid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlignmentAid.swift; sourceTree = "<group>"; };
 		301D53533371BC76DB1FD982 /* MatteTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatteTransitions.swift; sourceTree = "<group>"; };
 		32F7703F96BDD014A4561D88 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTBrowser.swift; sourceTree = "<group>"; };
@@ -130,6 +134,8 @@
 				4887B7489D85B5E3CC65D4E5 /* FreezeEngine.swift */,
 				A7F3C2D1E4B5968712345601 /* FreezeTransitions.swift */,
 				A7F3C2D1E4B5968712345701 /* LiveEffects.swift */,
+				A7F3C2D1E4B5968712345801 /* AlignmentRenderer.swift */,
+				A7F3C2D1E4B5968712345803 /* AlignmentAid.swift */,
 				ECB394B3DCF7A5B665F0A87B /* FreezeLibrary.swift */,
 				D4041FBA42159043F9C89AC4 /* GlassTuning.swift */,
 				5B37E3C86C8269B892F4D927 /* ImageAdjuster.swift */,
@@ -326,6 +332,8 @@
 				53469AC59DB188C436ADB184 /* FreezeEngine.swift in Sources */,
 				A7F3C2D1E4B5968712345602 /* FreezeTransitions.swift in Sources */,
 				A7F3C2D1E4B5968712345702 /* LiveEffects.swift in Sources */,
+				A7F3C2D1E4B5968712345802 /* AlignmentRenderer.swift in Sources */,
+				A7F3C2D1E4B5968712345804 /* AlignmentAid.swift in Sources */,
 				4D6E8458140F5784628119E2 /* FreezeLibrary.swift in Sources */,
 				F4A86BCE4083561ECD1152C8 /* GlassTuning.swift in Sources */,
 				5216DE62C9E84A8EFBAB55B2 /* ImageAdjuster.swift in Sources */,
