@@ -179,12 +179,14 @@ struct EffectPercentSlider: View {
     }
 }
 
-/// Options of the datamosh (style; for "Bewegungs-Verschmieren" its strength and duration), one
-/// setting for the burst ⌃⌥⌘5 and the freeze transition "Datamosh".
+/// Options of the datamosh (style; for the codec styles Mosh-Dauer and Bitrate, plus delta
+/// repeats or packet loss), one setting for the burst ⌃⌥⌘5 and the freeze transition "Datamosh".
 struct DatamoshOptionsRows: View {
     @AppStorage(DatamoshOptions.styleKey) private var style = DatamoshStyle.classic
-    @AppStorage(DatamoshOptions.smearKey) private var smear = 0.5
     @AppStorage(DatamoshOptions.smearDurationKey) private var smearDuration = DatamoshOptions.smearDurationDefault
+    @AppStorage(DatamoshOptions.duplicatesKey) private var duplicates = DatamoshOptions.current.duplicates
+    @AppStorage(DatamoshOptions.bitrateKey) private var bitrate = 0.5
+    @AppStorage(DatamoshOptions.corruptKey) private var corrupt = 0.4
     /// In the freeze transition the mosh ends with the transition at the latest.
     var inTransition = false
 
@@ -195,8 +197,20 @@ struct DatamoshOptionsRows: View {
         .help("Gilt für den Ausbruch „Datamosh“ und den Freeze-Übergang „Datamosh“.")
         TransitionSummary(text: style.summary)
         if style == .smear {
-            EffectPercentSlider(title: "Verschmieren", value: $smear)
-                .help("Wie weit die Pixel mit der Bewegung weiterwandern und wie lange die Bewegung nachwirkt.")
+            Stepper(value: $duplicates, in: DatamoshOptions.duplicatesRange) {
+                LabeledContent("Wiederholungen") {
+                    Text("\(duplicates)×").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+            .help("Wie oft jeder Delta-Frame zusätzlich dekodiert wird (Duplicate Delta Frames / Overdelta): mehr heißt die Bewegung wird öfter angewendet, die Pixel fließen weiter und blühen stärker auf.")
+        }
+        if style == .blocks {
+            EffectPercentSlider(title: "Paketverlust", value: $corrupt)
+                .help("Wie oft und wie viele Makroblöcke verloren gehen (falsche Vektoren, leichte Farbdrift).")
+        }
+        if style.usesCodec {
+            EffectPercentSlider(title: "Bitrate", value: $bitrate)
+                .help("Niedrige Bitrate: kleine Korrekturen gehen verloren, das alte Bild bleibt länger stehen und die Blöcke werden gröber. Hohe Bitrate: die Änderungen malen das Bild schneller nach.")
             LabeledContent {
                 HStack {
                     Slider(value: $smearDuration, in: DatamoshOptions.smearDurationRange)
@@ -209,7 +223,7 @@ struct DatamoshOptionsRows: View {
                 Text("Mosh-Dauer")
                     .onTapGesture(count: 2) { smearDuration = DatamoshOptions.smearDurationDefault }
             }
-            .help("Wie lange die Pixel wandern, bis ein Keyframe das Bild sauber macht"
+            .help("Wie lange es bis zum nächsten Keyframe dauert, der das Bild sauber macht"
                   + (inTransition ? " – im Übergang höchstens bis kurz vor seinem Ende." : ". Der Ausbruch wird so lang wie nötig.")
                   + " Doppelklick: \(DatamoshOptions.smearDurationDefault.formatted(.number.precision(.fractionLength(1)))) s")
         }
