@@ -231,7 +231,7 @@ final class KeyframeLossRun {
         // Residue: where the picture changes, the change is painted on top (ghost edges).
         out = Mosh.addResidue(out, b: b, prev: prev, r)
         // Intra-coded blocks: patches of the right picture arrive and stay (more towards the end).
-        let share = (0.004 + 0.016 * (1 - 0.6 * s)) * (0.4 + 1.6 * q)
+        let share = (0.0015 + 0.005 * (1 - 0.6 * s)) * (0.4 + 1.6 * q)
         out = FreezeTransitionRenderer.blockMix(b, out, r, keep: share, block: mb, rng: &rng)
         // Block errors: a few macroblocks copied from a wrong place.
         if rng.unit() < 0.35 + 0.4 * s {

@@ -1296,10 +1296,11 @@ extension FreezeTransitionRenderer {
                 acc.setImage(moshed)
                 return acc.image()
             }
-            // Chroma: the accumulator keeps the moshed colours (a little more saturated), the
-            // brightness comes from the new picture.
-            acc.setImage(Mosh.clamp(moshed.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.08 + 0.2 * s]), r))
-            return b.applyingFilter("CILuminosityBlendMode", parameters: [kCIInputBackgroundImageKey: acc.image()]).cropped(to: r)
+            // Chroma: the accumulator keeps the moshed colours, the brightness comes from the new
+            // picture; the trailing colours shown a little more saturated.
+            acc.setImage(Mosh.clamp(moshed, r))
+            let colours = acc.image().applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.15 + 0.35 * s])
+            return b.applyingFilter("CILuminosityBlendMode", parameters: [kCIInputBackgroundImageKey: colours]).cropped(to: r)
         case .blocks:
             let mb = max((16 * r.height / 270).rounded(), 4)
             let map = Mosh.motionMap(b, prev, r, blur: 4 * w / 1920, block: mb)
