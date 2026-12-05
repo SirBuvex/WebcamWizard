@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import CoreGraphics
 import Foundation
 import VideoToolbox
@@ -145,7 +145,7 @@ final class WebcamController: ObservableObject {
     // MARK: Devices
 
     /// IDs of the virtual cameras of our own extension ("LUMIX GH7 …"), which are never a source.
-    private static let ownIDs: Set<String> = {
+    nonisolated private static let ownIDs: Set<String> = {
         var ids = Set(LumixCamShared.presets.map { $0.deviceID.uuidString.uppercased() })
         for slot in LumixCamShared.CustomSlot.allCases { ids.insert(slot.ids.0.uuidString.uppercased()) }
         ids.insert(LumixCamShared.deviceUUID.uuidString.uppercased())
@@ -245,12 +245,12 @@ final class WebcamController: ObservableObject {
 
     // MARK: Formats
 
-    private static func dimensions(_ f: AVCaptureDevice.Format) -> (Int, Int) {
+    nonisolated private static func dimensions(_ f: AVCaptureDevice.Format) -> (Int, Int) {
         let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
         return (Int(d.width), Int(d.height))
     }
 
-    private static func maxRate(_ f: AVCaptureDevice.Format) -> Double {
+    nonisolated private static func maxRate(_ f: AVCaptureDevice.Format) -> Double {
         f.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0
     }
 

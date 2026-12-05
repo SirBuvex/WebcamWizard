@@ -538,6 +538,8 @@ final class AppModel: ObservableObject {
                 if !granted { self?.append("Kamera-Zugriff verweigert: Systemeinstellungen → Datenschutz & Sicherheit → Kamera → WebCamWizard erlauben, sonst kann die App weder Webcams nutzen noch die virtuelle Kamera beliefern.") }
                 self?.connectSink()
                 self?.webcam.refreshDevices()
+                // A webcam chosen at launch could not start before the permission was granted.
+                if granted, let self, let id = self.source.webcamID, !self.webcam.isRunning { self.webcam.start(id) }
             }
         }
         // .common so the timers keep running while a wheel is dragged or a menu is open.

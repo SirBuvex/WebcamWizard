@@ -6,7 +6,7 @@ struct LumixCamApp: App {
     private static let designPreview = CommandLine.arguments.contains("-designPreview")
 
     var body: some Scene {
-        WindowGroup("LumixCam") {
+        WindowGroup("WebCamWizard") {
             if Self.designPreview {
                 DesignPreviewRoot()
             } else {
@@ -59,5 +59,7 @@ private struct MainWindow: View {
             .environmentObject(model)
             .environmentObject(model.installer)
             .environmentObject(model.preview)
+            .environmentObject(model.webcam)
+            .environmentObject(model.freezes)
     }
 }
