@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates the WebcamWizard icon layers (1024x1024 SVGs) and the Icon Composer document.
 
-Usage: make_icon.py <docs/icon-layers dir> <Icon/WebcamWizard.icon dir>
+Usage: make_icon.py <docs/icon-layers dir> <Icon/Base.lproj/WebcamWizard.icon dir>
 """
 import json
 import math

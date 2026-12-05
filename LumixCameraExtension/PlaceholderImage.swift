@@ -5,7 +5,7 @@ import ImageIO
 
 /// Picture the virtual cameras show while the app sends no frames: the WebcamWizard icon centred
 /// on a dark background with a short hint below. The icon is a PNG resource of the extension
-/// (rendered from Icon/WebcamWizard.icon), so nothing of the app bundle is needed at run time.
+/// (rendered from Icon/Base.lproj/WebcamWizard.icon), so nothing of the app bundle is needed at run time.
 enum PlaceholderImage {
     /// Icon from the extension's own bundle; nil if missing (then only the text is drawn).
     static let icon: CGImage? = {
