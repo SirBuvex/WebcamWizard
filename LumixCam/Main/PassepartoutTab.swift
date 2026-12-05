@@ -156,7 +156,12 @@ struct PassepartoutCustomFields: View {
             .onChange(of: model.passepartoutCustomHeight) { _, _ in reset() }
         } label: {
             Text("Eigenes Verhältnis")
-            Text("Breite : Höhe, ⏎ übernimmt")
+            // The fields hold the ratio of the choice "Eigenes …" only, not the active format.
+            if model.passepartoutFormat == AppModel.passepartoutCustomKey {
+                Text("Breite : Höhe, ⏎ übernimmt")
+            } else {
+                Text("Nur für Format „Eigenes …“ – aktiv ist \(model.passepartoutChoiceLabel(model.passepartoutFormat))")
+            }
         }
         .help("Format „Eigenes …“ des Passe-partouts: beliebiges positives Verhältnis, z. B. 10:1, 1:8, 32:9 oder 2.76:1, Komma oder Punkt. Erst ⏎ übernimmt den Wert (mit dem gewählten Übergang); Esc oder Verlassen des Feldes verwirft die Eingabe.")
         if !model.passepartoutCustomValid {
