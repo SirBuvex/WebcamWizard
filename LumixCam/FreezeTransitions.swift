@@ -73,7 +73,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .lowResolution: "Das Bild hängt, dann kommt das neue grob und matschig und wird in wenigen Stufen scharf – wie bei knapper Bandbreite."
         case .datamosh: "Das Bild hängt, dann verschmiert die Bewegung des neuen Bilds die Pixel des alten, bis ein sauberes Bild alles ersetzt."
         case .frozenRegions: "Das Bild hängt, dann kommt das neue – nur einige Rechtecke bleiben noch alt und lösen sich nacheinander."
-        case .recovery: "Wie ein Netz, das sich erholt: Das Bild hängt, ein Keyframe bringt das neue Bild klein und voller Kompressionsartefakte, dann wird es in sichtbaren Stufen bis zur vollen Schärfe besser."
+        case .recovery: "Wie ein Netz, das sich erholt: Das Bild hängt, ein Keyframe bringt das neue Bild klein und voller Kompressionsartefakte, dann wird es in sichtbaren Stufen bis zur vollen Schärfe besser. Zurück zu Live bricht das Netz vorher im Freeze ein (Vorlauf) – oder übernimmt einen laufenden „Verbindung bricht ein“ und schaltet ihn aus."
         }
     }
 }
@@ -81,7 +81,22 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
 struct FreezeTransition: Equatable {
     var kind: FreezeTransitionKind
     var duration: Double
+    /// "Netz erholt sich" back to live: seconds the connection first breaks down on the freeze
+    /// (added before `duration`; 0: none). Set per switch, not stored here.
+    var preroll = 0.0
+    /// "Netz erholt sich" taking over a running "Verbindung bricht ein": the height (lines) it was
+    /// at; the recovery starts from there (no preroll). Set per switch.
+    var fromHeight: Double?
     static let durationRange = 0.1 ... 3.0
+
+    /// Length of the breakdown before "Netz erholt sich" (Freeze → Live), stored.
+    static let recoveryPrerollKey = "freezeRecoveryPreroll"
+    static let recoveryPrerollRange = 0.0 ... 8.0
+    static let recoveryPrerollDefault = 3.0
+    static var recoveryPreroll: Double {
+        min(max(UserDefaults.standard.object(forKey: recoveryPrerollKey) as? Double ?? recoveryPrerollDefault,
+                recoveryPrerollRange.lowerBound), recoveryPrerollRange.upperBound)
+    }
 
     /// Strength of the "Schlechte Verbindung" transitions (0 subtle and realistic … 1 exaggerated),
     /// one setting for the whole group, read when a transition starts.
@@ -120,13 +135,17 @@ final class FreezeTransitionRenderer {
     /// One frame: `from` and `to` cover `rect` (origin 0,0) exactly; `progress` 0 … 1 (linear),
     /// `elapsed` seconds since the start (for effects with their own rhythm), `seed` per transition,
     /// `duration` of the whole transition, `strength` 0 … 1 (only the "Schlechte Verbindung" group).
+    /// `preroll`, `fromHeight`: only "Netz erholt sich" (see `FreezeTransition`); `duration`
+    /// includes the preroll.
     /// Call the frames of one transition in order: some effects keep state between frames.
     func render(_ kind: FreezeTransitionKind, from a: CIImage, to b: CIImage, rect: CGRect,
-                progress: Double, elapsed: Double, seed: UInt64, duration: Double = 1, strength: Double = 0.5) -> CIImage {
+                progress: Double, elapsed: Double, seed: UInt64, duration: Double = 1, strength: Double = 0.5,
+                preroll: Double = 0, fromHeight: Double? = nil) -> CIImage {
         let p = Self.clamp01(progress)
         if kind.category == .connection {
             return renderConnection(kind, from: a, to: b, rect: rect, progress: p, elapsed: elapsed, seed: seed,
-                                    duration: max(duration, 0.1), strength: Self.clamp01(strength)).cropped(to: rect)
+                                    duration: max(duration, 0.1), strength: Self.clamp01(strength),
+                                    preroll: max(preroll, 0), fromHeight: fromHeight).cropped(to: rect)
         }
         connection = nil
         let out: CIImage
@@ -946,17 +965,22 @@ final class CallStream {
 
     var duration: Double { script.duration }
 
-    func frame(_ live: CIImage, _ r: CGRect, t: Double) -> CIImage {
+    /// `height`: instead of the script's rung (gliding height); the quality follows it, the
+    /// script's flicker and pumps stay.
+    func frame(_ live: CIImage, _ r: CGRect, t: Double, height override: Double? = nil) -> CIImage {
         let step = script.step(at: t)
-        lastHeight = step.height
+        let h = override ?? step.height
+        let q = override.map { min(max(CallCodec.quality(height: $0) + script.quality(at: t) - step.quality, 0.05), 0.94) }
+            ?? script.quality(at: t)
+        lastHeight = h
         if let k = script.hang(at: t) {
             if heldHang != k || held == nil || held?.extent != r {
-                held = CallCodec.snapshot(CallCodec.degrade(live, r, height: step.height, quality: script.quality(at: t)), r)
+                held = CallCodec.snapshot(CallCodec.degrade(live, r, height: h, quality: q), r)
                 heldHang = k
             }
             if let held { return held }
         }
-        let out = CallCodec.degrade(live, r, height: step.height, quality: script.quality(at: t))
+        let out = CallCodec.degrade(live, r, height: h, quality: q)
         guard let rb = script.rebuild(at: t), let held, held.extent == r else { return out }
         return Self.compose(new: out, old: held, rb, r, t: t)
     }
@@ -1024,6 +1048,9 @@ fileprivate final class ConnectionRun {
     var previousLive: CIImage?
     // Realistic call (blocks, recovery).
     var stream: CallStream?
+    /// "Netz erholt sich" with preroll: the breakdown on the freeze and its last frame.
+    var preStream: CallStream?
+    var lastPre: CIImage?
 
     init(seed: UInt64, kind: FreezeTransitionKind, strength: Double, held: CIImage) {
         self.seed = seed
@@ -1040,7 +1067,8 @@ extension FreezeTransitionRenderer {
     /// `p` 0 … 1, `s` strength 0 … 1. Every transition: hang on the old picture, its own way back,
     /// the clean new picture well before the end.
     fileprivate func renderConnection(_ kind: FreezeTransitionKind, from a: CIImage, to b: CIImage, rect r: CGRect,
-                                      progress p: Double, elapsed: Double, seed: UInt64, duration: Double, strength s: Double) -> CIImage {
+                                      progress p: Double, elapsed: Double, seed: UInt64, duration: Double, strength s: Double,
+                                      preroll: Double = 0, fromHeight: Double? = nil) -> CIImage {
         let run: ConnectionRun
         if let c = connection, c.seed == seed, c.kind == kind, c.strength == s {
             run = c
@@ -1049,17 +1077,12 @@ extension FreezeTransitionRenderer {
             connection = run
         }
         if p >= 1 { connection = nil; return b }
-        if kind == .blockRebuild || kind == .recovery {
+        if kind == .recovery {
+            return recovery(run, a, b, r, elapsed: elapsed, duration: duration, s: s, preroll: preroll, fromHeight: fromHeight)
+        }
+        if kind == .blockRebuild {
             if run.stream == nil {
-                let script: CallScript
-                if kind == .blockRebuild {
-                    script = .blocks(seed: seed, strength: s, duration: duration)
-                } else {
-                    let h0 = CallCodec.ladder.min { abs($0 - 300 * pow(0.5, s)) < abs($1 - 300 * pow(0.5, s)) } ?? 240
-                    let natural = CallScript.recovery(seed: seed, strength: s, from: h0, hang: (0.3 + 0.4 * s) * run.tempo, rebuild: 0.5)
-                    script = natural.scaled(by: duration * 0.92 / max(natural.duration, 0.1))
-                }
-                run.stream = CallStream(script: script, initialHeld: run.held)
+                run.stream = CallStream(script: .blocks(seed: seed, strength: s, duration: duration), initialHeld: run.held)
             }
             return run.stream?.frame(b, r, t: elapsed) ?? b
         }
@@ -1077,6 +1100,44 @@ extension FreezeTransitionRenderer {
         case .frozenRegions: return frozenRegions(run, b, r, q, s: s)
         default: return b
         }
+    }
+
+    /// "Netz erholt sich": (preroll) the connection breaks down on the running freeze – drops,
+    /// stutter, the long hang, rungs down to the blurry rung – then it hangs on the last of
+    /// those pictures, a keyframe brings the new picture small and compressed, and it climbs in
+    /// rungs to full. `fromHeight`: a running "Verbindung bricht ein" hands over at that rung.
+    private func recovery(_ run: ConnectionRun, _ a: CIImage, _ b: CIImage, _ r: CGRect, elapsed: Double, duration: Double,
+                          s: Double, preroll: Double, fromHeight: Double?) -> CIImage {
+        let ladder = CallCodec.ladder
+        let natural0 = 300 * pow(0.5, s)
+        let blurry = ladder.min { abs($0 - natural0) < abs($1 - natural0) } ?? 240
+        let h0 = fromHeight.flatMap { $0 < 1080 ? max($0, ladder.last ?? 108) : nil } ?? blurry
+        let pre = min(preroll, duration * 0.9)
+        if pre > 0, elapsed < pre {
+            if run.preStream == nil {
+                let natural = CallScript.breakdown(seed: run.seed ^ 0x9E7E_0000_0000_0001, strength: s, to: blurry, episode: false)
+                run.preStream = CallStream(script: natural.scaled(by: pre / max(natural.duration, 0.1)))
+            }
+            let out = run.preStream?.frame(a, r, t: elapsed) ?? a
+            run.lastPre = out
+            return out
+        }
+        if run.stream == nil {
+            let rest = max(duration - pre, 0.1)
+            let natural = CallScript.recovery(seed: run.seed, strength: s, from: h0, hang: (0.3 + 0.4 * s) * run.tempo, rebuild: 0.5)
+            // The hang shows the picture as it was sent last: the end of the preroll, or the freeze
+            // at the rung of the handed-over effect (the plain freeze when neither).
+            let held: CIImage
+            if let last = run.lastPre {
+                held = CallCodec.snapshot(last, r)
+            } else if fromHeight != nil {
+                held = CallCodec.snapshot(CallCodec.degrade(a, r, height: h0, quality: CallCodec.quality(height: h0)), r)
+            } else {
+                held = run.held
+            }
+            run.stream = CallStream(script: natural.scaled(by: rest * 0.92 / max(natural.duration, 0.1)), initialHeld: held)
+        }
+        return run.stream?.frame(b, r, t: elapsed - pre) ?? b
     }
 
     /// Live comes back stuttering: pictures arrive at an irregular, low rate (15 … 5 fps), now and
