@@ -535,7 +535,7 @@ final class AppModel: ObservableObject {
         // permission; without it the sink could never connect.
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
             Task { @MainActor in
-                if !granted { self?.append("Kamera-Zugriff verweigert: Systemeinstellungen → Datenschutz & Sicherheit → Kamera → WebCamWizard erlauben, sonst kann die App weder Webcams nutzen noch die virtuelle Kamera beliefern.") }
+                if !granted { self?.append("Kamera-Zugriff verweigert: Systemeinstellungen → Datenschutz & Sicherheit → Kamera → WebcamWizard erlauben, sonst kann die App weder Webcams nutzen noch die virtuelle Kamera beliefern.") }
                 self?.connectSink()
                 self?.webcam.refreshDevices()
                 // A webcam chosen at launch could not start before the permission was granted.

@@ -1,4 +1,4 @@
-# WebCamWizard – App-Symbol als Ebenen
+# WebcamWizard – App-Symbol als Ebenen
 
 Alle SVGs liegen im 1024×1024-Rahmen an ihrer endgültigen Position (in Icon Composer: Position 0/0, Skalierung 1). Sie bestehen aus flachen Formen und einfachen Farbfüllungen ohne Filter. Glas, Schatten und Glanz fügt Icon Composer selbst hinzu.
 
@@ -19,7 +19,7 @@ Alle SVGs liegen im 1024×1024-Rahmen an ihrer endgültigen Position (in Icon Co
 
 ## Fertiges Dokument
 
-`Icon/WebCamWizard.icon` ist als App-Symbol eingebunden (`ASSETCATALOG_COMPILER_APPICON_NAME = WebCamWizard` in `project.yml`). Es wurde in Icon Composer überarbeitet und weicht inzwischen von den Ebenen oben ab. Aktueller Aufbau (von vorne nach hinten):
+`Icon/WebcamWizard.icon` ist als App-Symbol eingebunden (`ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard` in `project.yml`). Es wurde in Icon Composer überarbeitet und weicht inzwischen von den Ebenen oben ab. Aktueller Aufbau (von vorne nach hinten):
 
 1. `05-funkeln.svg`: Funkeln in Gelb, Glas.
 2. `04-zauberstab.svg`: Zauberstab, ausgeblendet.
@@ -32,13 +32,13 @@ Den Hintergrund liefert die Füllung des Dokuments (Verlauf in Blauviolett), `01
 Ebenen neu erzeugen (überschreibt die SVGs hier und im `.icon`; Achtung, das passt nicht mehr zum überarbeiteten Dokument):
 
 ```sh
-python3 docs/icon-layers/make_icon.py docs/icon-layers Icon/WebCamWizard.icon
+python3 docs/icon-layers/make_icon.py docs/icon-layers Icon/WebcamWizard.icon
 ```
 
 Vorschau rendern (Kommandozeilenwerkzeug von Icon Composer):
 
 ```sh
 "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" \
-  Icon/WebCamWizard.icon --export-image --output-file docs/WebCamWizard-icon-512.png \
+  Icon/WebcamWizard.icon --export-image --output-file docs/WebcamWizard-icon-512.png \
   --platform macOS --rendition Default --width 512 --height 512 --scale 1
 ```

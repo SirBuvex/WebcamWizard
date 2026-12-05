@@ -20,7 +20,7 @@
 		53469AC59DB188C436ADB184 /* FreezeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4887B7489D85B5E3CC65D4E5 /* FreezeEngine.swift */; };
 		61E16E2E4C78668EE00585A8 /* LUTBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */; };
 		AB50C7BF7193753C05671E54 /* LumixCamShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B8D5580B3B6454834F06C5 /* LumixCamShared.swift */; };
-		AD84667CE2815D1FF4BB0424 /* WebCamWizard.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2FDEE7AB1F3F7B3EA8276E4E /* WebCamWizard.icon */; };
+		AD84667CE2815D1FF4BB0424 /* WebcamWizard.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2FDEE7AB1F3F7B3EA8276E4E /* WebcamWizard.icon */; };
 		BB2647453DC4332D565AC49C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B8DE6BBAEBC4B9A16A94E83 /* AppModel.swift */; };
 		C1A1E0455D897C4A55C33E98 /* LUTLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4458CA701F88914137C0F50 /* LUTLibrary.swift */; };
 		CCEC7A7D8CCD55EAA99F00F1 /* LumixCamApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA4368E01233F4ACF104720 /* LumixCamApp.swift */; };
@@ -66,7 +66,7 @@
 		19DA14323D6FEDB2B4CB31B0 /* WebcamSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebcamSource.swift; sourceTree = "<group>"; };
 		1E70BFB691E8F316154D3AF1 /* LumixCam.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LumixCam.entitlements; sourceTree = "<group>"; };
 		2B8DE6BBAEBC4B9A16A94E83 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
-		2FDEE7AB1F3F7B3EA8276E4E /* WebCamWizard.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = WebCamWizard.icon; sourceTree = "<group>"; };
+		2FDEE7AB1F3F7B3EA8276E4E /* WebcamWizard.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = WebcamWizard.icon; sourceTree = "<group>"; };
 		301D53533371BC76DB1FD982 /* MatteTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatteTransitions.swift; sourceTree = "<group>"; };
 		32F7703F96BDD014A4561D88 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTBrowser.swift; sourceTree = "<group>"; };
@@ -177,7 +177,7 @@
 		9FBE02BA7A811457CD2215EE /* Icon */ = {
 			isa = PBXGroup;
 			children = (
-				2FDEE7AB1F3F7B3EA8276E4E /* WebCamWizard.icon */,
+				2FDEE7AB1F3F7B3EA8276E4E /* WebcamWizard.icon */,
 			);
 			path = Icon;
 			sourceTree = "<group>";
@@ -271,7 +271,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AD84667CE2815D1FF4BB0424 /* WebCamWizard.icon in Resources */,
+				AD84667CE2815D1FF4BB0424 /* WebcamWizard.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -327,7 +327,7 @@
 		29B50EA9D29FE4BC78B06C3B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = WebCamWizard;
+				ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard;
 				CODE_SIGN_ENTITLEMENTS = LumixCam/LumixCam.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 15;
@@ -338,7 +338,7 @@
 				);
 				MARKETING_VERSION = 1.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lumixcam.LumixCam;
-				PRODUCT_NAME = WebCamWizard;
+				PRODUCT_NAME = WebcamWizard;
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -509,7 +509,7 @@
 		F725F59710A39A63814D5BFB /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = WebCamWizard;
+				ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard;
 				CODE_SIGN_ENTITLEMENTS = LumixCam/LumixCam.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 15;
@@ -520,7 +520,7 @@
 				);
 				MARKETING_VERSION = 1.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lumixcam.LumixCam;
-				PRODUCT_NAME = WebCamWizard;
+				PRODUCT_NAME = WebcamWizard;
 				SDKROOT = macosx;
 			};
 			name = Release;

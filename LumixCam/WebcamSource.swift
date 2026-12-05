@@ -292,7 +292,7 @@ final class WebcamController: ObservableObject {
             }
             device.unlockForConfiguration()
         } catch {
-            NSLog("WebCamWizard: webcam format not set: %@", error.localizedDescription)
+            NSLog("WebcamWizard: webcam format not set: %@", error.localizedDescription)
         }
     }
 

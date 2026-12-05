@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>WebCamWizard</string>
+	<string>WebcamWizard</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,7 +23,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.video</string>
 	<key>NSCameraUsageDescription</key>
-	<string>WebCamWizard nutzt Webcams als Bildquelle für die virtuelle Kamera und steuert deine Lumix-Kamera über USB.</string>
+	<string>WebcamWizard nutzt Webcams als Bildquelle für die virtuelle Kamera und steuert deine Lumix-Kamera über USB.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSSystemExtensionUsageDescription</key>
