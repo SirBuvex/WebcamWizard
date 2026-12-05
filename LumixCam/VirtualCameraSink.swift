@@ -268,7 +268,8 @@ final class VirtualCameraSink: @unchecked Sendable {
         let uid = LumixCamShared.deviceUUID.uuidString
         return devices.first { id in
             if string(of: id, selector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceUID)) == uid { return true }
-            return string(of: id, selector: CMIOObjectPropertySelector(kCMIOObjectPropertyName)) == LumixCamShared.inputDeviceName
+            let name = string(of: id, selector: CMIOObjectPropertySelector(kCMIOObjectPropertyName))
+            return name == LumixCamShared.inputDeviceName || name == LumixCamShared.legacyInputDeviceName
         }
     }
 }

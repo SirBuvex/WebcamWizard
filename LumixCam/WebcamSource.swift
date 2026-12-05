@@ -144,7 +144,7 @@ final class WebcamController: ObservableObject {
 
     // MARK: Devices
 
-    /// IDs of the virtual cameras of our own extension ("LUMIX GH7 …"), which are never a source.
+    /// IDs of the virtual cameras of our own extension ("WebcamWizard …", up to extension 1.3.1 "LUMIX GH7 …"), which are never a source.
     nonisolated private static let ownIDs: Set<String> = {
         var ids = Set(LumixCamShared.presets.map { $0.deviceID.uuidString.uppercased() })
         for slot in LumixCamShared.CustomSlot.allCases { ids.insert(slot.ids.0.uuidString.uppercased()) }
@@ -154,7 +154,8 @@ final class WebcamController: ObservableObject {
 
     nonisolated static func isOwnVirtualCamera(_ d: AVCaptureDevice) -> Bool {
         ownIDs.contains(d.uniqueID.uppercased()) || d.modelID == LumixCamShared.deviceModel
-            || d.manufacturer == "LumixCam" || d.localizedName.hasPrefix(LumixCamShared.deviceName + " ")
+            || d.manufacturer == "LumixCam"
+            || [LumixCamShared.deviceName, LumixCamShared.legacyDeviceName].contains { d.localizedName.hasPrefix($0 + " ") }
     }
 
     private static func discover() -> [AVCaptureDevice] {

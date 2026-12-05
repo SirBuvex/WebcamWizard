@@ -71,7 +71,7 @@ targets:
     info:
       path: LumixCameraExtension/Info.plist
       properties:
-        CFBundleDisplayName: LUMIX GH7 Kamera
+        CFBundleDisplayName: WebcamWizard Kamera
         CFBundlePackageType: SYSX
         NSSystemExtensionUsageDescription: Stellt die Lumix-Kamera als Webcam für andere Apps bereit.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

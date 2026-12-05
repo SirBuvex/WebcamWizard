@@ -14,11 +14,11 @@ private func nanoseconds(_ seconds: Double) -> UInt64 { UInt64(max(0, seconds) *
 
 /// Routes frames from the host app to the visible cameras.
 ///
-/// - The **input** device ("LUMIX GH7 Eingang") only has a sink stream; the host app feeds it.
+/// - The **input** device ("WebcamWizard Eingang") only has a sink stream; the host app feeds it.
 ///   It has no video output, so video apps do not list it.
-/// - One **output** camera per aspect ratio ("LUMIX GH7 16:9", "LUMIX GH7 4:3", …, see
-///   `LumixCamShared.presets`) plus the custom cameras "LUMIX GH7 Preset A (5:4)" and
-///   "LUMIX GH7 Preset B (2.35:1)", each offering exactly one native format.
+/// - One **output** camera per aspect ratio ("WebcamWizard 16:9", "WebcamWizard 4:3", …, see
+///   `LumixCamShared.presets`) plus the custom cameras "WebcamWizard Preset A (5:4)" and
+///   "WebcamWizard Preset B (2.35:1)", each offering exactly one native format.
 ///
 /// Published are: the preset chosen in the app (only when a preset is chosen), A and B always
 /// (with the ratio the host set, also when not chosen), and every camera an app still streams.

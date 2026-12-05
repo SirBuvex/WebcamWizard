@@ -2,7 +2,11 @@ import Foundation
 
 /// Constants shared by the host app and the camera extension.
 enum LumixCamShared {
-    static let deviceName = "LUMIX GH7"
+    /// Visible name prefix of the virtual cameras ("WebcamWizard 16:9", …). Only names changed in
+    /// extension 1.3.2; device and stream IDs stay, so video apps keep their camera choice.
+    static let deviceName = "WebcamWizard"
+    /// Name prefix up to extension 1.3.1 (8); still recognised while that version runs.
+    static let legacyDeviceName = "LUMIX GH7"
     static let deviceModel = "LumixCam Virtual Camera"
     static let deviceUUID = UUID(uuidString: "6A3C1D2E-4B5F-4C6D-9E7F-1A2B3C4D5E6F")!
     static let sourceStreamUUID = UUID(uuidString: "0F2E6B1A-7C3D-4E5F-8A9B-2C3D4E5F6A7B")!
@@ -16,9 +20,9 @@ enum LumixCamShared {
 
     // MARK: Output formats
     //
-    // The virtual camera exists once per aspect ratio ("LUMIX GH7 16:9", "LUMIX GH7 4:3", …),
-    // each offering exactly one native format, plus two free ratios "LUMIX GH7 Preset A (5:4)"
-    // and "LUMIX GH7 Preset B (2.35:1)" (group "Benutzerdefiniertes Seitenverhältnis" in the app). Published are: the preset chosen in the app, both
+    // The virtual camera exists once per aspect ratio ("WebcamWizard 16:9", "WebcamWizard 4:3", …),
+    // each offering exactly one native format, plus two free ratios "WebcamWizard Preset A (5:4)"
+    // and "WebcamWizard Preset B (2.35:1)" (group "Benutzerdefiniertes Seitenverhältnis" in the app). Published are: the preset chosen in the app, both
     // custom cameras A and B (always, with their current ratio in the name), and every camera an
     // app still streams from: those keep their format and crop/bars until the app closes them
     // (see the control channel below).
@@ -285,5 +289,7 @@ enum LumixCamShared {
     }
 
     /// Name of the hidden input device the host app feeds (sink stream only).
-    static let inputDeviceName = "LUMIX GH7 Eingang"
+    static let inputDeviceName = "WebcamWizard Eingang"
+    /// Name of the input device up to extension 1.3.1 (8).
+    static let legacyInputDeviceName = "LUMIX GH7 Eingang"
 }
