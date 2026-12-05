@@ -56,9 +56,9 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
 | Ausrichthilfe (nur während eines Freeze) | ⌥⌘A |
 | Protokoll ein/aus | ⌥⌘L |
 | Seitenleiste: Kamera / Bild / Passe-partout / Freeze / Effekte | ⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 |
-| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe | ⌥⌘1 … ⌥⌘7 |
+| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe, Niedrige Bitrate | ⌥⌘1 … ⌥⌘8 |
 | Alle Effekte aus (bricht auch laufende Ausbrüche ab) | ⌥⌘0 |
-| Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge) | ⌃⌥⌘1 … ⌃⌥⌘9 |
+| Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge; der 10. „Bitrate-Einbruch“ auf 0) | ⌃⌥⌘1 … ⌃⌥⌘9, ⌃⌥⌘0 |
 | Einstellungen | ⌘, |
 | Glas-Tuning (nur Entwicklermodus oder `-designPreview`) | ⌥⌘G, im Panel ⇧⌘C |
 
@@ -244,6 +244,26 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     übernommen (GPL-3.0 bzw. ohne Lizenzangabe). „Fehlender Keyframe“ (⌥⌘7/⌃⌥⌘9) läuft ab 1.7.11 auf derselben
     Emulation. Gemessen (1080p): Klassisch Mittel 4,9 ms / p95 7,0 ms, 4× 6,2 / 8,8 ms, 20× 10,5 / 15,8 ms,
     Paketverlust 5,5 / 7,7 ms. Kontaktbogen: `docs/datamosh-live.png` (älter: `docs/datamosh-stile.png`).
+    Ab 1.7.12 steht der Regler **Bitrate** oben in den Datamosh-Optionen und zeigt kbit/s (50 kbit/s … 3 Mbit/s,
+    logarithmisch; gespeichert weiter als 0 … 1 unter `datamosh.bitrate`).
+  - **Niedrige Bitrate** (⌥⌘8, ab 1.7.12; Ausbruch **Bitrate-Einbruch** ⌃⌥⌘0): was ein Encoder bei zu wenig Bitrate
+    macht – kein Datamosh, die Keyframes kommen. Eigene Encoder-Emulation (`LowBitrateCodec`, CPU, auf den Bausteinen
+    von `CodecMosh`): Arbeitsauflösung je nach Bitrate 576 … 180 Zeilen (gewechselt an einem Keyframe), Keyframe alle
+    2–3 s, dazwischen Delta-Frames mit Bewegungssuche je 16-px-Makroblock gegen das *dekodierte* Bild (geschlossene
+    Schleife) und je 8×8-Block die günstigste Variante aus Überspringen / Mittelwert / vier 4×4-Mittelwerten / jedes
+    Pixel (Fehler + λ · Bits). Eine Ratenregelung mit Puffer hält das Budget; ein Keyframe kostet viel, die
+    Delta-Frames danach müssen sparen (Keyframe-Pumpen). Ergebnis: Makroblöcke, verwaschene Flächen, Schlieren hinter
+    Bewegungen; ruhige Flächen werden von Bild zu Bild schärfer. Leicht entblockt und bilinear hochskaliert.
+    - **Bitrate** (statt „Stärke“, in kbit/s): 3 Mbit/s … 50 kbit/s logarithmisch (intern Stärke 0 … 1); wirkt live
+      und gleitend (Zeitkonstante 0,35 s).
+    - **Schwankend** (`liveEffect.lowBitrate.fluctuating`): die Bitrate wandert zufällig (etwa ×0,5 … ×1,5) und bricht
+      ab und zu kurz ein (×0,1 … ×0,3 für 0,4–1,5 s; Häufigkeit: selten ≈ alle 20 s, oft ≈ alle 2–3 s).
+    - Ausschalten: die Bitrate steigt in 1,2 s auf 3 Mbit/s, dann sauber (⌥⌘0: sofort).
+    - **Bitrate-Einbruch** (Ausbruch): in 0,2 s hinunter auf ≈ 400 kbit/s (0 %) … 40 kbit/s (100 %), eine Weile unten,
+      dann zurück auf 3 Mbit/s; 2,5–6 s je nach Stärke. Läuft „Niedrige Bitrate“, zieht er sie weiter hinunter.
+    Gemessen (1080p, ganzer Effekt-Durchlauf): 3 Mbit/s Mittel 8,4 / p95 10,4 ms, 400 kbit/s 6,4 / 8,2 ms,
+    50 kbit/s 4,1 / 5,7 ms, schwankend 6,5 / 10,6 ms, Einbruch 6,3 / 9,3 ms. Kontaktbogen:
+    `docs/effekt-bitrate.png`.
   - **Galerie** (Galerie-Leiste unter der Vorschau): Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
     **Mehrfachauswahl** (ab 1.6.7): ⌘-Klick schaltet einen Freeze in die Auswahl, ⇧-Klick wählt einen Bereich, ⌘A alle
