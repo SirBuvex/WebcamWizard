@@ -19,9 +19,17 @@ Alle SVGs liegen im 1024×1024-Rahmen an ihrer endgültigen Position (in Icon Co
 
 ## Fertiges Dokument
 
-`Icon/WebCamWizard.icon` ist genau so aufgebaut und als App-Symbol eingebunden (`ASSETCATALOG_COMPILER_APPICON_NAME = WebCamWizard` in `project.yml`). Du kannst es direkt in Icon Composer öffnen und dort Glas, Farben und Schatten feiner einstellen. Danach `xcodegen generate` ausführen und neu bauen.
+`Icon/WebCamWizard.icon` ist als App-Symbol eingebunden (`ASSETCATALOG_COMPILER_APPICON_NAME = WebCamWizard` in `project.yml`). Es wurde in Icon Composer überarbeitet und weicht inzwischen von den Ebenen oben ab. Aktueller Aufbau (von vorne nach hinten):
 
-Ebenen neu erzeugen (überschreibt die SVGs hier und im `.icon`):
+1. `05-funkeln.svg`: Funkeln in Gelb, Glas.
+2. `04-zauberstab.svg`: Zauberstab, ausgeblendet.
+3. `Kamera-Simpel.svg`: vereinfachte Kamera (dunkel, im dunklen Modus hell). Daneben `Kamera.svg`, ausgeblendet.
+4. Leere Gruppe „Group“.
+5. `web.svg`: Spinnennetz hinter der Kamera.
+
+Den Hintergrund liefert die Füllung des Dokuments (Verlauf in Blauviolett), `01`–`03` werden nicht mehr verwendet. Nach Änderungen `xcodegen generate` ausführen und neu bauen.
+
+Ebenen neu erzeugen (überschreibt die SVGs hier und im `.icon`; Achtung, das passt nicht mehr zum überarbeiteten Dokument):
 
 ```sh
 python3 docs/icon-layers/make_icon.py docs/icon-layers Icon/WebCamWizard.icon
