@@ -97,9 +97,7 @@ struct SidebarLiveHeader: View {
             HStack(spacing: 10) {
                 FormatMenu(fillsWidth: true)
                     .layoutPriority(-1)
-                PassepartoutToggle(style: .sidebar)
-                    .fixedSize()
-                PassepartoutFormatMenu()
+                SidebarPassepartoutUnit()
             }
             EffectQuickBar(layout: .sidebar)
         }
