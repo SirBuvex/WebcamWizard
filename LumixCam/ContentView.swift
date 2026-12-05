@@ -30,8 +30,7 @@ struct PreviewView: View {
     @EnvironmentObject var webcam: WebcamController
 
     var body: some View {
-        ZStack {
-            Color.black
+        PreviewLayout(frozen: model.freezeActive, status: statusText) {
             if let output = preview.output {
                 // With AF OFF there is no active AF area, so no frame. A click turns AF back on
                 // and puts the AF area there.
@@ -53,66 +52,31 @@ struct PreviewView: View {
                 .foregroundStyle(.secondary)
                 .padding()
             }
-        }
-        .overlay {
+        } banner: {
             if model.freezeActive {
                 // Unmistakable: the stream shows a freeze, not the live picture.
-                RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(Color.cyan, lineWidth: 5)
-                    .allowsHitTesting(false)
+                PreviewBanner(text: model.activeFreezeIsLoop ? "FREEZE – Schleife wird gesendet" : "FREEZE – Standbild wird gesendet",
+                              short: "FREEZE", systemImage: "snowflake")
+            } else if model.demoPlaying {
+                PreviewBanner(text: "Vorschau: Übergang „\(model.passepartoutTransition.label)“ – der Stream bleibt unverändert",
+                              short: "Vorschau: Übergang „\(model.passepartoutTransition.label)“",
+                              systemImage: "play.fill", font: .caption,
+                              background: .black.opacity(0.6), foreground: .white)
             }
-        }
-        .overlay(alignment: .top) {
-            if model.freezeActive {
-                Label(model.activeFreezeIsLoop ? "FREEZE – Schleife wird gesendet" : "FREEZE – Standbild wird gesendet", systemImage: "snowflake")
-                    .font(.headline)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Color.cyan, in: Capsule())
-                    .foregroundStyle(.black)
-                    .padding(.top, 14)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
+        } inset: {
             // While frozen: the real live picture, small, so you see what happens meanwhile.
             if model.freezeActive, let live = preview.image {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Live (nicht gesendet)").font(.caption2.weight(.semibold)).foregroundStyle(.white)
-                    Image(decorative: live, scale: 1)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .scaleEffect(x: model.mirror ? -1 : 1, y: 1)
-                        .frame(width: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                }
-                .padding(6)
-                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
-                .padding(18)
+                PreviewLiveInset(image: live, mirror: model.mirror)
             }
+        } action: {
+            FreezeButton()
         }
-        .overlay(alignment: .bottomTrailing) {
-            FreezeButton().padding(14)
-        }
-        .overlay(alignment: .topLeading) {
-            if model.demoPlaying {
-                Label("Vorschau: Übergang „\(model.passepartoutTransition.label)“ – der Stream bleibt unverändert", systemImage: "play.fill")
-                    .font(.caption)
-                    .padding(6)
-                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-                    .foregroundStyle(.white)
-                    .padding(8)
-            }
-        }
-        .overlay(alignment: .bottomLeading) {
-            if (model.source == .lumix ? model.liveViewOn : webcam.isRunning), let image = preview.image {
-                Text(String(format: "%@ %d×%d  ·  %.0f fps  ·  Ausgabe %@", model.source == .lumix ? "Lumix" : "Webcam",
-                            image.width, image.height, preview.fps, outputLabel))
-                    .font(.caption.monospacedDigit())
-                    .padding(6)
-                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-                    .foregroundStyle(.white)
-                    .padding(8)
-            }
-        }
+    }
+
+    private var statusText: String? {
+        guard model.source == .lumix ? model.liveViewOn : webcam.isRunning, let image = preview.image else { return nil }
+        return String(format: "%@ %d×%d  ·  %.0f fps  ·  Ausgabe %@", model.source == .lumix ? "Lumix" : "Webcam",
+                      image.width, image.height, preview.fps, outputLabel)
     }
 
     private var outputLabel: String {
