@@ -424,6 +424,6 @@ struct GlassTuningMenuButton: View {
 
     var body: some View {
         Button("Glas-Tuning …") { openWindow(id: GlassTuning.windowID) }
-            .keyboardShortcut("g", modifiers: [.command, .option])
+            .appShortcut(.glassTuning)
     }
 }

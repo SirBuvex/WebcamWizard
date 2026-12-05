@@ -44,11 +44,21 @@ final class FreezeLibrary: ObservableObject {
             .appendingPathComponent("Freezes", isDirectory: true)
     }()
 
+    /// False for the preview library: fixed items in memory, never any disk access.
+    private let onDisk: Bool
+
     init() {
+        onDisk = true
         Task.detached(priority: .utility) {
             let loaded = Self.loadAll()
             await MainActor.run { self.items = loaded }
         }
+    }
+
+    /// Preview/render: the given items only, kept in memory (nothing is read or written).
+    init(previewItems: [FreezeItem]) {
+        onDisk = false
+        items = previewItems
     }
 
     nonisolated private static func folder(_ id: UUID) -> URL { directory.appendingPathComponent(id.uuidString, isDirectory: true) }
@@ -82,6 +92,12 @@ final class FreezeLibrary: ObservableObject {
     /// Writes the clip in the background and adds it to the gallery when done.
     func save(_ clip: FreezeClip, name: String) {
         let created = Date()
+        guard onDisk else {
+            let thumb = clip.frame(clip.frames.count / 2).map { NSImage(cgImage: $0, size: .zero) }
+            items.insert(FreezeItem(id: clip.id, name: name, created: created, frameCount: max(clip.frames.count, 1), fps: clip.fps,
+                                    width: clip.width, height: clip.height, thumbnail: thumb), at: 0)
+            return
+        }
         Task.detached(priority: .utility) {
             let result = Self.write(clip, name: name, created: created)
             await MainActor.run {
@@ -123,6 +139,11 @@ final class FreezeLibrary: ObservableObject {
 
     /// Reads all frames of a saved freeze (off the main thread).
     func loadClip(_ item: FreezeItem) async -> FreezeClip? {
+        guard onDisk else {
+            // Preview: the thumbnail as a still.
+            guard let image = item.thumbnail?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            return FreezeClip(id: item.id, still: image, jpeg: nil)
+        }
         let id = item.id, count = item.frameCount, fps = item.fps, w = item.width, h = item.height
         return await Task.detached(priority: .userInitiated) { () -> FreezeClip? in
             let dir = Self.folder(id)
@@ -139,6 +160,7 @@ final class FreezeLibrary: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].name = trimmed
+        guard onDisk else { return }
         let i = items[index]
         let info = Info(name: trimmed, created: i.created, frameCount: i.frameCount, fps: i.fps, width: i.width, height: i.height)
         let url = Self.folder(item.id).appendingPathComponent("info.json")
@@ -156,6 +178,11 @@ final class FreezeLibrary: ObservableObject {
 
     /// Moves the freezes to the Trash (each on its own: one failure does not stop the others).
     func delete(_ items: [FreezeItem]) {
+        guard onDisk else {
+            let ids = Set(items.map(\.id))
+            self.items.removeAll { ids.contains($0.id) }
+            return
+        }
         var gone: Set<UUID> = []
         for item in items {
             do {
@@ -169,6 +196,7 @@ final class FreezeLibrary: ObservableObject {
     }
 
     func revealInFinder() {
+        guard onDisk else { return }
         try? FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
         NSWorkspace.shared.activateFileViewerSelecting([Self.directory])
     }
