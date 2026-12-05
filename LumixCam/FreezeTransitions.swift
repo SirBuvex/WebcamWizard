@@ -1051,6 +1051,8 @@ fileprivate final class ConnectionRun {
     var previousLive: CIImage?
     var datamosh = DatamoshOptions()
     var codec: CodecMosh?
+    /// Paketverlust: damaged keyframes applied so far.
+    var damagedKeyframes = 0
     // Realistic call (blocks, recovery).
     var stream: CallStream?
     /// "Netz erholt sich" with preroll: the breakdown on the freeze and its last frame.
@@ -1069,6 +1071,15 @@ fileprivate final class ConnectionRun {
 }
 
 extension FreezeTransitionRenderer {
+    /// Share of a "Schlechte Verbindung" transition the picture hangs at the start.
+    static func connectionHang(tempo: Double, strength s: Double) -> Double { min((0.08 + 0.14 * s) * tempo, 0.3) }
+
+    /// The same for a run drawn from `seed` (the burst length needs it before the run exists).
+    static func connectionHang(seed: UInt64, strength s: Double) -> Double {
+        var rng = SplitMix64(seed: seed ^ 0x7E3D_0000_0000_00AA)
+        return connectionHang(tempo: CallScript.tempo(&rng), strength: s)
+    }
+
     /// `p` 0 … 1, `s` strength 0 … 1. Every transition: hang on the old picture, its own way back,
     /// the clean new picture well before the end.
     fileprivate func renderConnection(_ kind: FreezeTransitionKind, from a: CIImage, to b: CIImage, rect r: CGRect,
@@ -1092,7 +1103,7 @@ extension FreezeTransitionRenderer {
             }
             return run.stream?.frame(b, r, t: elapsed) ?? b
         }
-        let hang = min((0.08 + 0.14 * s) * run.tempo, 0.3)
+        let hang = Self.connectionHang(tempo: run.tempo, strength: s)
         if p < hang {
             run.previousLive = b
             return run.held
@@ -1263,7 +1274,7 @@ extension FreezeTransitionRenderer {
         let o = run.datamosh
         let keyframeReached: Bool
         if o.style.usesCodec {
-            keyframeReached = elapsed >= min(hang * duration + o.smearDuration, duration * 0.95)
+            keyframeReached = elapsed >= min(hang * duration + o.moshLength, duration * 0.95)
         } else {
             keyframeReached = q >= 0.55 + 0.25 * s + 0.1 * run.variant
         }
@@ -1276,6 +1287,15 @@ extension FreezeTransitionRenderer {
         }
         if o.style.usesCodec {
             if run.codec == nil { run.codec = CodecMosh(rect: r, reference: run.held, seed: run.seed) }
+            // Paketverlust: every Mosh-Dauer a keyframe arrives damaged (lost slices keep the errors).
+            if o.damagesKeyframes, let codec = run.codec {
+                let k = min(Int(max(elapsed - hang * duration, 0) / o.smearDuration), DatamoshOptions.damagedKeyframes)
+                if k > run.damagedKeyframes {
+                    run.damagedKeyframes = k
+                    codec.keyframe(b, lost: o.keyframeLoss)
+                    return codec.output()
+                }
+            }
             return run.codec?.frame(b, params: o.codecParams(strength: s)) ?? b
         }
         if run.accumulator == nil {

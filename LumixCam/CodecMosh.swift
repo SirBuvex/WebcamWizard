@@ -18,17 +18,28 @@ import Foundation
 ///    the motion in hard macroblocks while the residual paints the changes on top.
 /// 5. "Overdelta" (`speed` > 1): every delta frame is decoded several times – the motion and
 ///    the residual are applied again and again, pixels keep flowing and bloom.
-/// 6. Packet loss (`corruptRate`, `corruptAmount`): a run of macroblocks in raster order gets
-///    garbage vectors and loses its residual, with a slight colour drift (concealment).
+/// 6. Packet loss (since 1.7.14, `loss` …): a two-state loss process (good/bad, Gilbert–Elliott)
+///    loses packets every frame – in bursts, never "clean for a while". A lost packet (a run of
+///    macroblocks, or whole slices) is concealed by the decoder: frozen (copied, no update) or
+///    with garbage vectors, optionally with a strong colour error. Nothing repairs it but a
+///    keyframe, and keyframes may arrive damaged too (`keyframe(_:lost:)`). While packets are
+///    missing the decoder also stalls now and then (the picture stutters, the skipped delta is
+///    lost for good).
 /// A keyframe (the caller just stops using it) makes the picture clean at once.
 final class CodecMosh {
     struct Params: Equatable {
         /// Decodes per delta frame ("Overdelta"), 1 … 10.
         var speed = 1
-        /// Chance per frame that a run of blocks is lost, 0 … 1.
-        var corruptRate = 0.0
-        /// Share of the blocks a loss hits, 0 … 1.
-        var corruptAmount = 0.3
+        /// Packet loss 0 (none) … 1 (extreme): how often the line goes bad and how much is lost.
+        var loss = 0.0
+        /// How clustered the losses are, 0 … 1: longer bad stretches, more packets at a time.
+        var lossBurst = 0.5
+        /// Lost packets are whole slices (full-width macroblock rows) instead of runs of blocks.
+        var lossSlices = false
+        /// Share of lost packets concealed with garbage vectors (the rest freeze), 0 … 1.
+        var lossVectors = 0.5
+        /// Colour errors of lost packets, 0 (slight drift) … 1 (strong colour blocks).
+        var lossColor = 0.3
         /// Residual quantiser step (dead zone) in 8-bit levels: 2 (high bitrate) … 40 (very low).
         var quantizer = 8
     }
@@ -50,6 +61,10 @@ final class CodecMosh {
     private var vectors: [(Int, Int)] = []
     private var rng: SplitMix64
     private(set) var frames = 0
+    /// Loss process: in the bad state now; frames lost (diagnostics, tests).
+    private var lineBad = false
+    private(set) var lostPackets = 0
+    private(set) var stalls = 0
 
     /// `reference`: the wrong picture the decoder starts from (nil: mid grey `grey`).
     init(rect r: CGRect, reference: CIImage?, grey: Double = 0.5, seed: UInt64) {
@@ -86,8 +101,15 @@ final class CodecMosh {
             return output()
         }
         estimateMotion()
-        let lost = corruption(p)
-        computeResidual(prev: prev, quantizer: max(p.quantizer, 1), lost: lost)
+        let lost = packetLoss(p)
+        if lost.stall {
+            // The decoder waits for a lost frame: the picture stands, this delta is gone for good.
+            stalls += 1
+            previous = current
+            swap(&lumaPrev, &lumaCur)
+            return output()
+        }
+        computeResidual(prev: prev, quantizer: max(p.quantizer, 1), lost: lost.blocks, colour: lost.colour)
         // Repeated decodes ("duplicate delta frames"): the motion again each time, the residual
         // fully the first time and a quarter on the repeats (else it only saturates the blocks).
         for pass in 0 ..< min(max(p.speed, 1), 21) {
@@ -201,20 +223,81 @@ final class CodecMosh {
         }
     }
 
-    /// Packet loss: a run of blocks gets garbage vectors (returned: lost block indices).
-    private func corruption(_ p: Params) -> Set<Int> {
-        guard p.corruptRate > 0, rng.unit() < p.corruptRate else { return [] }
-        let count = vectors.count
-        let len = max(1, Int(Double(count) * min(max(p.corruptAmount, 0), 1) * (0.3 + 0.7 * rng.unit())))
-        let start = Int(rng.unit() * Double(count))
-        var lost = Set<Int>()
-        let jump = (Int(rng.signed() * 24), Int(rng.signed() * 24))
-        for k in 0 ..< len {
-            let i = (start + k) % count
-            lost.insert(i)
-            vectors[i] = (jump.0 + Int(rng.signed() * 4), jump.1 + Int(rng.signed() * 4))
+    /// Packet loss of one frame: the line state moves on (good ↔ bad), then 0 … n packets are lost.
+    /// Frozen packets get vector 0 and no residual (old content stays), the others garbage vectors.
+    /// Returns the lost blocks (residual dropped), per lost block an optional colour error, and
+    /// whether the decoder stalls on this frame.
+    private func packetLoss(_ p: Params) -> (blocks: Set<Int>, colour: [Int: (Int16, Int16, Int16)], stall: Bool) {
+        let l = min(max(p.loss, 0), 1), burst = min(max(p.lossBurst, 0), 1)
+        guard l > 0 else { return ([], [:], false) }
+        // Gilbert–Elliott: into the bad state 4 … 54 % per frame, out of it slower with more burst.
+        if lineBad {
+            if rng.unit() < (0.45 - 0.37 * burst) * (1 - 0.6 * l) + 0.02 { lineBad = false }
+        } else if rng.unit() < 0.04 + 0.5 * l {
+            lineBad = true
         }
-        return lost
+        // Good state: still now and then a single packet (the line is never perfect while it runs).
+        var packets = 0
+        if lineBad {
+            packets = 1 + Int(rng.unit() * (1 + 7 * l) * (0.5 + burst))
+        } else if rng.unit() < 0.12 + 0.35 * l {
+            packets = 1
+        }
+        if lineBad, rng.unit() < 0.06 + 0.3 * l { return ([], [:], true) }
+        guard packets > 0 else { return ([], [:], false) }
+        let bx = blocksX, by = blocksY, count = vectors.count
+        var lost = Set<Int>()
+        var colour: [Int: (Int16, Int16, Int16)] = [:]
+        let reach = 6 + 58 * l // garbage vectors: up to ±64 working px at 100 %
+        for _ in 0 ..< packets {
+            var members: [Int] = []
+            if p.lossSlices {
+                let rows = 1 + Int(rng.unit() * (1 + 4 * l))
+                let row0 = Int(rng.unit() * Double(by))
+                for j in row0 ..< min(row0 + rows, by) { for i in 0 ..< bx { members.append(j * bx + i) } }
+            } else {
+                let len = max(2, Int(Double(bx) * (0.3 + (0.7 + 2.5 * l) * rng.unit())))
+                let start = Int(rng.unit() * Double(count))
+                for k in 0 ..< len { members.append((start + k) % count) }
+            }
+            let frozen = rng.unit() >= p.lossVectors
+            let jump = (Int(rng.signed() * reach), Int(rng.signed() * reach))
+            // Colour error of this packet: slight drift, or (lossColor) a strong offset per channel.
+            let strong = rng.unit() < p.lossColor
+            let amp = strong ? 12 + 60 * p.lossColor * (0.4 + 0.6 * l) : 2
+            let c = (Int16(rng.signed() * amp), Int16(rng.signed() * amp), Int16(rng.signed() * amp))
+            for i in members {
+                lost.insert(i)
+                vectors[i] = frozen ? (0, 0) : (jump.0 + Int(rng.signed() * 3), jump.1 + Int(rng.signed() * 3))
+                if strong || !frozen { colour[i] = c }
+            }
+        }
+        lostPackets += packets
+        return (lost, colour, false)
+    }
+
+    /// A keyframe arrives, but `lost` (0 … 1) of its slices are missing: the received slices are
+    /// the clean live picture, the missing ones keep the broken reference (errors live on there).
+    func keyframe(_ b: CIImage, lost: Double) {
+        guard Self.render(b, rect, scale: scale, width: width, height: height, into: &current) else { return }
+        let w = width, h = height, blk = Self.block
+        var j = 0
+        while j < blocksY {
+            // Slices of 1–3 macroblock rows.
+            let rows = 1 + Int(rng.unit() * 3)
+            if rng.unit() >= lost {
+                let y0 = j * blk, y1 = min((j + rows) * blk, h)
+                if y1 > y0 {
+                    let a = y0 * w * 4, n = (y1 - y0) * w * 4
+                    reference.withUnsafeMutableBufferPointer { r in
+                        current.withUnsafeBufferPointer { c in (r.baseAddress! + a).update(from: c.baseAddress! + a, count: n) }
+                    }
+                }
+            }
+            j += rows
+        }
+        previous = current
+        Self.luma(current, width, height, into: &lumaPrev)
     }
 
     /// Copies each macroblock from `src` displaced by its vector (edges clamped).
@@ -247,9 +330,9 @@ final class CodecMosh {
         }
     }
 
-    /// residual = current − MC(previous), quantised with a dead zone; lost blocks: none, but a
-    /// small colour drift instead.
-    private func computeResidual(prev: [UInt8], quantizer q: Int, lost: Set<Int>) {
+    /// residual = current − MC(previous), quantised with a dead zone; lost blocks: none, only
+    /// their colour error (if any).
+    private func computeResidual(prev: [UInt8], quantizer q: Int, lost: Set<Int>, colour: [Int: (Int16, Int16, Int16)]) {
         compensate(from: prev, into: &scratch)
         let n = width * height * 4
         let half = q / 2
@@ -269,9 +352,9 @@ final class CodecMosh {
         }
         guard !lost.isEmpty else { return }
         let w = width, h = height, b = Self.block, bx = blocksX
-        let drift: (Int16, Int16, Int16) = rng.unit() < 0.5 ? (-1, 2, -1) : (2, -1, 2)
         residual.withUnsafeMutableBufferPointer { r in
             for idx in lost {
+                let drift = colour[idx] ?? (0, 0, 0)
                 let i = idx % bx, j = idx / bx
                 for y in (j * b) ..< min(j * b + b, h) {
                     for x in (i * b) ..< min(i * b + b, w) {

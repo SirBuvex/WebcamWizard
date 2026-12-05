@@ -215,6 +215,11 @@ struct DatamoshOptionsRows: View {
     @AppStorage(DatamoshOptions.duplicatesKey) private var duplicates = DatamoshOptions.current.duplicates
     @AppStorage(DatamoshOptions.bitrateKey) private var bitrate = 0.5
     @AppStorage(DatamoshOptions.corruptKey) private var corrupt = 0.4
+    @AppStorage(DatamoshOptions.lossBurstKey) private var lossBurst = 0.5
+    @AppStorage(DatamoshOptions.lossSlicesKey) private var lossSlices = false
+    @AppStorage(DatamoshOptions.lossVectorsKey) private var lossVectors = 0.5
+    @AppStorage(DatamoshOptions.lossColorKey) private var lossColor = 0.3
+    @AppStorage(DatamoshOptions.lossKeyframesKey) private var lossKeyframes = true
     /// In the freeze transition the mosh ends with the transition at the latest.
     var inTransition = false
 
@@ -240,7 +245,17 @@ struct DatamoshOptionsRows: View {
         }
         if style == .blocks {
             EffectPercentSlider(title: "Paketverlust", value: $corrupt)
-                .help("Wie oft und wie viele Makroblöcke verloren gehen (falsche Vektoren, leichte Farbdrift).")
+                .help("Wie viel verloren geht: wie oft die Leitung schlecht wird, wie viele Pakete dann je Bild fehlen, wie weit falsche Vektoren springen und wie oft das Bild stockt. Bei 100 % fehlt fast ständig ein großer Teil des Bilds.")
+            EffectPercentSlider(title: "Verlust-Bursts", value: $lossBurst)
+                .help("Wie gehäuft die Verluste kommen: wenig – einzelne Pakete verteilt; viel – lange schlechte Phasen mit vielen Paketen am Stück.")
+            EffectPercentSlider(title: "Falsche Vektoren", value: $lossVectors)
+                .help("Wie der Decoder verlorene Blöcke verdeckt: 0 % – sie frieren ein (alte Blockreihen bleiben stehen), 100 % – sie landen mit völlig falschen Bewegungsvektoren an falscher Stelle.")
+            EffectPercentSlider(title: "Farbfehler", value: $lossColor)
+                .help("Wie oft verlorene Pakete kräftige Farbfehler hinterlassen (bunte Blöcke, die bis zum nächsten Keyframe bleiben). 0 %: nur leichte Farbdrift.")
+            Toggle("Ganze Bildstreifen (Slices)", isOn: $lossSlices)
+                .help("Statt Läufen von Makroblöcken gehen ganze Bildstreifen (1–5 Makroblockzeilen über die volle Breite) verloren.")
+            Toggle("Kaputte Keyframes", isOn: $lossKeyframes)
+                .help("Die nächsten zwei Keyframes (je nach Mosh-Dauer) kommen beschädigt an: nur ein Teil der Streifen wird sauber, der Rest behält die Fehler. Erst der dritte Keyframe macht das Bild sauber – der Ausbruch dauert dann dreimal die Mosh-Dauer.")
         }
         if style.usesCodec {
             LabeledContent {
@@ -255,7 +270,8 @@ struct DatamoshOptionsRows: View {
                 Text("Mosh-Dauer")
                     .onTapGesture(count: 2) { smearDuration = DatamoshOptions.smearDurationDefault }
             }
-            .help("Wie lange es bis zum nächsten Keyframe dauert, der das Bild sauber macht"
+            .help((style == .blocks && lossKeyframes ? "Abstand der Keyframes (die ersten zwei kommen beschädigt an). " : "")
+                  + "Wie lange es bis zum nächsten Keyframe dauert, der das Bild sauber macht"
                   + (inTransition ? " – im Übergang höchstens bis kurz vor seinem Ende." : ". Der Ausbruch wird so lang wie nötig.")
                   + " Doppelklick: \(DatamoshOptions.smearDurationDefault.formatted(.number.precision(.fractionLength(1)))) s")
         }

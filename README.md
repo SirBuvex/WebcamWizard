@@ -255,6 +255,18 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Paketverlust 5,5 / 7,7 ms. Kontaktbogen: `docs/datamosh-live.png` (älter: `docs/datamosh-stile.png`).
     Ab 1.7.12 steht der Regler **Bitrate** oben in den Datamosh-Optionen und zeigt kbit/s (50 kbit/s … 3 Mbit/s,
     logarithmisch; gespeichert weiter als 0 … 1 unter `datamosh.bitrate`).
+    **Paketverlust ab 1.7.14** (vorher lief es nach der Mosh-Dauer sauber, der Ausbruch aber noch ≈ 1 s weiter, und
+    Verluste kamen nur stoßweise – das wirkte „zwischendurch wieder flüssig“): ein laufender Verlustprozess mit
+    gutem/schlechtem Zustand (Gilbert–Elliott) verliert jedes Bild Pakete, in Bursts; auch im guten Zustand ab und zu
+    eins. Verlorene Pakete (Makroblock-Läufe oder ganze Bildstreifen) frieren ein oder bekommen völlig falsche Vektoren
+    (bis ±64 px Arbeitsauflösung), optional mit kräftigen Farbfehlern; beim Warten auf Pakete stockt das Bild (das
+    übersprungene Delta fehlt dauerhaft). Fehler bleiben bis zum Keyframe; **Kaputte Keyframes**: die ersten zwei
+    (je Mosh-Dauer) kommen unvollständig an, erst der dritte macht sauber. Der Ausbruch endet jetzt mit dem sauberen
+    Keyframe (Länge = Mosh-Dauer · Keyframes / (0,95 − Hänger)). Optionen: **Paketverlust** (`datamosh.corrupt`, wie
+    bisher; 100 % = heftig), **Verlust-Bursts** (`datamosh.lossBurst`, 0,5), **Falsche Vektoren** (`datamosh.lossVectors`,
+    0,5; 0 % = eingefrorene Blockreihen), **Farbfehler** (`datamosh.lossColor`, 0,3), **Ganze Bildstreifen (Slices)**
+    (`datamosh.lossSlices`, aus), **Kaputte Keyframes** (`datamosh.lossKeyframes`, an). Gemessen (1080p, Ausbruch):
+    Mittel 5,6–6,5 ms, p95 8,3–9,5 ms. Kontaktbogen mit Zeitleiste: `docs/datamosh-paketverlust.png`.
   - **Niedrige Bitrate** (⌥⌘8, ab 1.7.12; Ausbruch **Bitrate-Einbruch** ⌃⌥⌘0): was ein Encoder bei zu wenig Bitrate
     macht – kein Datamosh, die Keyframes kommen. Eigene Encoder-Emulation (`LowBitrateCodec`, CPU, auf den Bausteinen
     von `CodecMosh`): Arbeitsauflösung je nach Bitrate 576 … 180 Zeilen (gewechselt an einem Keyframe), Keyframe alle
