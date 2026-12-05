@@ -25,13 +25,16 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
     case fpsDrop, missingKeyframe
     /// Since 1.7.8, their bursts (⌃⌥⌘8, ⌃⌥⌘9).
     case connFpsDrop, connMissingKeyframe
+    /// Since 1.7.12: continuous "Niedrige Bitrate" (⌥⌘8, encoder emulation with keyframes) and its
+    /// burst "Bitrate-Einbruch" (⌃⌥⌘0).
+    case lowBitrate, connBitrateDip
     var id: String { rawValue }
 
     enum Group { case classic, connection }
 
     var group: Group {
         switch self {
-        case .connPermanent, .glitch, .vhs, .freezeFake, .fpsDrop, .missingKeyframe: .classic
+        case .connPermanent, .glitch, .vhs, .freezeFake, .fpsDrop, .missingKeyframe, .lowBitrate: .classic
         default: .connection
         }
     }
@@ -39,7 +42,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
     static let classic = allCases.filter { $0.group == .classic }
     /// The burst effects of the group "Schlechte Verbindung" (with "Jetzt auslösen").
     /// Order = trigger shortcut (⌃⌥⌘1 …): new bursts only at the end.
-    static let connectionBursts = allCases.filter { $0.transition != nil || [.connBreakdown, .connFpsDrop, .connMissingKeyframe].contains($0) }
+    static let connectionBursts = allCases.filter { $0.transition != nil || [.connBreakdown, .connFpsDrop, .connMissingKeyframe, .connBitrateDip].contains($0) }
 
     /// Transition whose renderer draws one burst.
     var transition: FreezeTransitionKind? {
@@ -66,6 +69,8 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .missingKeyframe: "Fehlender Keyframe"
         case .connFpsDrop: "Kurzer FPS-Drop"
         case .connMissingKeyframe: "Kurz kein Keyframe"
+        case .lowBitrate: "Niedrige Bitrate"
+        case .connBitrateDip: "Bitrate-Einbruch"
         default: transition?.label ?? rawValue
         }
     }
@@ -88,6 +93,8 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .missingKeyframe: "key.slash"
         case .connFpsDrop: "tortoise.fill"
         case .connMissingKeyframe: "photo.badge.exclamationmark"
+        case .lowBitrate: "gauge.with.dots.needle.33percent"
+        case .connBitrateDip: "gauge.with.dots.needle.0percent"
         }
     }
 
@@ -109,10 +116,12 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .missingKeyframe: "Solange er an ist, wird jeder Keyframe übersprungen, sonst läuft alles weiter: Bewegung und Änderungen des Livebilds bauen fortlaufend auf einem falschen Bild (grau oder ein älteres) auf – graue und verschmierte Flächen, Geisterkanten, wo sich etwas bewegt; der Fehler wächst immer weiter. Ausschalten: der nächste Keyframe kommt, das Bild ist schlagartig sauber."
         case .connFpsDrop: "Das Bild steht kurz, dann kommen nur noch wenige Bilder pro Sekunde (manchmal noch eine Pause), bis die Bildrate sich fängt. Dauerhaft: „Extremer FPS-Drop“ (⌥⌘6)."
         case .connMissingKeyframe: "Ein oder mehrere Keyframes fehlen (Einstellung „Übersprungene Keyframes“), sonst läuft alles weiter: Bewegung und Änderungen des Livebilds malen auf einem grauen oder alten Bild, bis der nächste ankommende Keyframe alles schlagartig sauber macht. Dauerhaft: „Fehlender Keyframe“ (⌥⌘7)."
+        case .lowBitrate: "Wie ein Videocall mit zu wenig Bitrate – kein Datamosh, die Keyframes kommen: Makroblöcke, verwaschene Flächen, Schlieren hinter Bewegungen, nach jedem Keyframe (alle 2–3 s) erst gröber, dann wieder schärfer. Bei sehr wenig Bitrate schickt der Encoder auch ein kleineres Bild. Schwankend: die Bitrate wandert und bricht ab und zu kurz ein."
+        case .connBitrateDip: "Die Bitrate bricht kurz stark ein (Makroblöcke, Schlieren, verwaschene Flächen), bleibt eine Weile unten und erholt sich dann – das Bild wird Block für Block wieder scharf. Dauerhaft: „Niedrige Bitrate“ (⌥⌘8)."
         }
     }
 
-    /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘7 (⌥⌘0: all off). The bursts have none (they have a trigger).
+    /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘8 (⌥⌘0: all off). The bursts have none (they have a trigger).
     var shortcutKey: Character? {
         switch self {
         case .connPermanent: "1"
@@ -122,16 +131,17 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .lowResolution: "5"
         case .fpsDrop: "6"
         case .missingKeyframe: "7"
+        case .lowBitrate: "8"
         default: nil
         }
     }
 
     var shortcutLabel: String { shortcutKey.map { "⌥⌘\($0)" } ?? "" }
 
-    /// Shortcut "Jetzt auslösen" of a burst: ⌃⌥⌘1 … ⌃⌥⌘9 ("Kurzer Einbruch" is the 7th, the
-    /// FPS drop the 8th, the missing keyframe the 9th).
+    /// Shortcut "Jetzt auslösen" of a burst: ⌃⌥⌘1 … ⌃⌥⌘9, ⌃⌥⌘0 ("Kurzer Einbruch" is the 7th,
+    /// the FPS drop the 8th, the missing keyframe the 9th, the bitrate dip the 10th on 0).
     var triggerKey: Character? {
-        Self.connectionBursts.firstIndex(of: self).map { Character(String($0 + 1)) }
+        Self.connectionBursts.firstIndex(of: self).flatMap { $0 < 10 ? Character(String(($0 + 1) % 10)) : nil }
     }
 
     var triggerLabel: String { triggerKey.map { "⌃⌥⌘\($0)" } ?? "" }
@@ -146,6 +156,8 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .missingKeyframe: "Wie niedrig die Bitrate ist: stärker heißt gröbere Korrekturen – das falsche Bild bleibt länger stehen und verschmiert mehr. Wirkt sofort, auch während der Effekt läuft."
         case .connFpsDrop: "Wie lang der Ausbruch ist (etwa 2 s bei 0 % bis 6 s bei 100 %), wie wenige Bilder pro Sekunde kommen und wie lang die Pause am Anfang ist."
         case .connMissingKeyframe: "Keyframe-Abstand (etwa 0,8 s bei 0 % bis 3,5 s bei 100 %; der Ausbruch dauert so viele Abstände, wie Keyframes übersprungen werden) und wie niedrig die Bitrate ist (stärker: das falsche Bild bleibt länger stehen)."
+        case .lowBitrate: "Bitrate: 3 Mbit/s bis 50 kbit/s, logarithmisch. Wirkt sofort und gleitend, auch während der Effekt läuft."
+        case .connBitrateDip: "Wie tief die Bitrate fällt (etwa 400 kbit/s bei 0 % bis 40 kbit/s bei 100 %) und wie lang der Einbruch ist (etwa 2,5 s bis 6 s)."
         case .connDatamosh: "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %). Außer bei „Farbschlieren“ bestimmt die Mosh-Dauer der Datamosh-Optionen die Länge; die Stärke senkt zusätzlich die Bitrate."
         default: group == .connection ? "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %)." : "Wie stark der Effekt ist."
         }
@@ -162,6 +174,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connPermanent: "Wie unruhig das schlechte Bild ist: kleine Qualitätsschwankungen und kurze Hänger (selten: ruhig, etwa alle 10 s ein Hänger; oft: unruhig, etwa alle 2 s). Die Auflösung bleibt."
         case .fpsDrop: "Wie oft zusätzlich eine längere Pause kommt, in der das Bild steht (selten: etwa alle 20 s, oft: etwa alle 2 s)."
         case .missingKeyframe: "Ohne Wirkung: solange der Effekt an ist, fehlen alle Keyframes."
+        case .lowBitrate: "Wie oft die schwankende Bitrate kurz einbricht (selten: etwa alle 20 s, oft: etwa alle 2–3 s)."
         default: "Wie oft der Effekt auftritt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         }
     }
@@ -173,7 +186,8 @@ struct LiveEffectSetting: Equatable {
     var strength = 0.5
     /// 0 … 1
     var frequency = 0.5
-    /// Only "Schlechte Auflösung": the resolution changes in steps over time.
+    /// "Schlechte Auflösung": the resolution changes in steps over time; "Niedrige Bitrate": the
+    /// bitrate wanders and now and then breaks in.
     var fluctuating = false
     /// Only the burst "Kurz kein Keyframe": keyframes skipped in a row (1 … 5).
     var skippedKeyframes = 1
@@ -256,6 +270,15 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var staleReference: CGImage?
     private var staleNewer: CGImage?
     private var staleNextAt = 0.0
+    /// "Niedrige Bitrate" and "Bitrate-Einbruch": the encoder emulation while one of them runs, the
+    /// wandering of "schwankend", the set bitrate gliding (ln kbit/s), the climb after switching
+    /// off (start, from ln kbit/s), the rate sent last.
+    private var bitrateCodec: LowBitrateCodec?
+    private var bitrateDrift: BitrateDrift?
+    private var bitrateGlide: (value: Double, at: Double)?
+    private var bitrateOutro: (start: Double, from: Double)?
+    private var bitrateWasOn = false
+    private var bitrateSent: Double?
     /// Seed of a permanent breakdown (random; fixed in tests and renders).
     var seedSource: () -> UInt64 = { UInt64.random(in: .min ... .max) }
     private let context = CIContext(options: [.cacheIntermediates: false])
@@ -344,6 +367,12 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             fpsBurstSeed = nil
             keyframeRuns = [:]
             keyframePermanent = nil
+            bitrateCodec = nil
+            bitrateDrift = nil
+            bitrateGlide = nil
+            bitrateOutro = nil
+            bitrateWasOn = false
+            bitrateSent = nil
             staleReference = nil
             staleNewer = nil
             lowResWasOn = false
@@ -394,7 +423,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         case .glitch: return (0.15 + 0.7 * s) * k
         case .vhs: return (0.5 + 1.5 * s) * k
         case .freezeFake: return (0.5 + 3.5 * s) * k
-        case .lowResolution, .connPermanent, .fpsDrop: return 0
+        case .lowResolution, .connPermanent, .fpsDrop, .lowBitrate: return 0
+        case .connBitrateDip: return (2.5 + 3.5 * min(max(s, 0), 1)) * (0.85 + 0.3 * u)
         case .missingKeyframe: return 0
         case .connMissingKeyframe: return KeyframeLossRun.duration(strength: s, skipped: 1, random: u)
         case .connFpsDrop: return (2 + 4 * min(max(s, 0), 1)) * (0.8 + 0.4 * u)
@@ -410,7 +440,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         updatePermanent(settings[.connPermanent] ?? LiveEffectSetting(), now: now)
         // Burst scheduling.
         var active: [LiveEffectKind: (Event, LiveEffectSetting)] = [:]
-        for kind in LiveEffectKind.allCases where kind != .lowResolution && kind != .connPermanent && kind != .fpsDrop && kind != .missingKeyframe {
+        for kind in LiveEffectKind.allCases where ![.lowResolution, .connPermanent, .fpsDrop, .missingKeyframe, .lowBitrate].contains(kind) {
             let s = settings[kind] ?? LiveEffectSetting()
             if kind == .connBreakdown, permanent != nil {
                 // While the permanent breakdown runs (also while it recovers), no bursts of it.
@@ -530,7 +560,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             lowResNextDrop = 0
             lowResNextPump = 0
         }
-        guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || keyframePermanent != nil || !active.isEmpty else {
+        let kbps = bitrate(settings[.lowBitrate] ?? LiveEffectSetting(), dip: active[.connBitrateDip]?.0, now: now)
+        guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || keyframePermanent != nil || kbps != nil || !active.isEmpty else {
             if fpsDeliver, let copy = JPEG.copy(image) {
                 deliverFps(copy, now: now, settings: settings, burst: fpsBurst)
                 remember(copy, now: now, owned: true)
@@ -640,6 +671,11 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             let env = (0.35 + 0.65 * s.strength) * pow(sin(.pi * q), 0.5) * (0.7 + 0.3 * rng.unit())
             img = FreezeTransitionRenderer.glitchLayer(img, other: img, rect, env: env, rng: &rng)
         }
+        // "Niedrige Bitrate" / "Bitrate-Einbruch": the call's encoder comes last.
+        if let kbps {
+            if bitrateCodec?.rect != rect { bitrateCodec = LowBitrateCodec(rect: rect, seed: seedSource()) }
+            if let codec = bitrateCodec { img = codec.frame(img, kbps: kbps, now: now) }
+        }
         guard let out = context.createCGImage(img.cropped(to: rect), from: rect, format: .BGRA8, colorSpace: colorSpace) else {
             return image
         }
@@ -666,6 +702,55 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
                              pauseLength: FrameRateDrop.pauseLength(strength: s.strength))
         }
     }
+
+    /// Bitrate the encoder emulation runs at now (kbit/s), nil: it is off. Continuous: the slider
+    /// glides (log scale, time constant 0.35 s), "schwankend" wanders around it; switched off: the
+    /// rate climbs to 3 Mbit/s in 1.2 s, then the picture is clean. A burst pulls it down further.
+    private func bitrate(_ s: LiveEffectSetting, dip: Event?, now: Double) -> Double? {
+        var kbps: Double?
+        if s.enabled {
+            let target = log(LowBitrateCodec.kbps(strength: s.strength))
+            var g = bitrateGlide ?? (target, now)
+            let dt = min(max(now - g.at, 0), 0.25)
+            g.value += (target - g.value) * (1 - exp(-dt / 0.35))
+            g.at = now
+            bitrateGlide = g
+            var k = exp(g.value)
+            if s.fluctuating {
+                if bitrateDrift == nil { bitrateDrift = BitrateDrift(seed: seedSource()) }
+                k *= bitrateDrift?.factor(frequency: s.frequency, now: now) ?? 1
+            } else {
+                bitrateDrift = nil
+            }
+            kbps = k
+            bitrateOutro = nil
+        } else if bitrateWasOn, let last = bitrateSent {
+            bitrateOutro = (now, log(last))
+        }
+        bitrateWasOn = s.enabled
+        if !s.enabled {
+            bitrateGlide = nil
+            bitrateDrift = nil
+            if let o = bitrateOutro {
+                let u = (now - o.start) / 1.2
+                if u >= 1 { bitrateOutro = nil } else { kbps = exp(o.from + (log(LowBitrateCodec.maxKbps) - o.from) * u * u) }
+            }
+        }
+        if let e = dip {
+            let d = LowBitrateCodec.dipKbps(t: max(now - e.start, 0), duration: e.duration, strength: e.strength,
+                                            from: kbps ?? LowBitrateCodec.maxKbps, seed: e.seed)
+            kbps = min(kbps ?? .infinity, d)
+        }
+        if kbps == nil { bitrateCodec = nil }
+        bitrateSent = kbps
+        return kbps
+    }
+
+    /// Bitrate sent last (kbit/s, nil: off); for tests and renders.
+    var currentBitrate: Double? { lock.withLock { bitrateSent } }
+
+    /// The last frame of the bitrate emulation was a keyframe; for tests and renders.
+    var debugKeyframe: Bool { lock.withLock { bitrateCodec?.lastWasKeyframe ?? false } }
 
     /// "Extremer FPS-Drop" is in a longer pause now; for tests and renders.
     func fpsPausing(now: Double) -> Bool { lock.withLock { fpsDrop?.pausing(now: now) ?? false } }
@@ -878,7 +963,7 @@ final class LiveEffectsController: ObservableObject {
             for (kind, s) in settings {
                 UserDefaults.standard.set(s.strength, forKey: Self.key(kind, "strength"))
                 UserDefaults.standard.set(s.frequency, forKey: Self.key(kind, "frequency"))
-                if kind == .lowResolution { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
+                if kind == .lowResolution || kind == .lowBitrate { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
                 if kind == .connMissingKeyframe { UserDefaults.standard.set(s.skippedKeyframes, forKey: Self.key(kind, "skippedKeyframes")) }
             }
             // Permanent breakdown switched off: it still shows while the picture recovers.
@@ -1118,7 +1203,7 @@ private struct EffectSlider: View {
     }
 }
 
-/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘7, ⌃⌥⌘1 … ⌃⌥⌘9 (jetzt auslösen) and ⌥⌘0
+/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘8, ⌃⌥⌘1 … ⌃⌥⌘0 (jetzt auslösen) and ⌥⌘0
 /// (work wherever the sidebar is scrolled).
 struct EffectsMenuItems: View {
     @ObservedObject var effects = LiveEffectsController.shared
