@@ -8,7 +8,7 @@
   - Unteragenten arbeiten auf eigenen Branches in eigenen Worktrees.
   - Der Auftrags-Agent merged sie in seinen Branch.
   - Commits sind klein, auf Deutsch und enden mit der Zeile `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-  - Nichts pushen, kein Remote.
-- Merge nach main: Nur der Master merged, und erst nach ausdrücklichem OK des Users.
+  - Remote: `origin` auf GitHub (github.com/SirBuvex/WebcamWizard). Agenten pushen nichts; ihre Branches bleiben lokal.
+- Merge nach main: Nur der Master merged, und erst nach ausdrücklichem OK des Users. Danach pusht der Master `main` nach `origin`.
 - Bauen und Installieren: Der Auftrags-Agent baut aus seinem Branch, installiert nach /Applications und startet die App, damit der User testen kann. Ändert sich die Kamera-Erweiterung, erhöht er deren Build-Nummer und sagt, dass eine neue Freigabe nötig ist.
 - Bericht: Jeder Agent berichtet knapp, mit Branch, Commits, Build-Ergebnis und dem, was nicht verifiziert ist.
