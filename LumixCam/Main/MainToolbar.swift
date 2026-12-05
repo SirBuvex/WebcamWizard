@@ -170,6 +170,9 @@ struct FormatMenu: View {
             }
             .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
         }
+        // In the sidebar the menu takes all the width the row leaves, whatever its title: a
+        // longer title ("16:9 · Fenster 4:3") is cut off instead of pushing the switch beside it.
+        .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
         .help("Passe-partout-Format (live, \(AppShortcut.formatNext.label) / \(AppShortcut.formatPrevious.label)), Kameraformat und Füllen/Ganzes Bild. Im Call die Kamera „\(model.outputCameraName)“ wählen.")
     }
 
