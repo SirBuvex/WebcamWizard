@@ -14,6 +14,7 @@ struct TransitionsSection: View {
         }
         Section {
             FreezeTransitionRows(transition: $model.freezeTransition,
+                                 showsPreroll: true,
                                  help: "Beim Zurück zu Live. Ein gerade aufgenommener Freeze beginnt immer sofort (ohne Übergang).",
                                  test: .init(disabledReason: model.freezeTesting ? "Test läuft gerade"
                                                  : (model.freezeActive ? "Nicht während eines Freeze" : nil),
@@ -153,10 +154,13 @@ private struct BarsTransitionRows: View {
 /// strength for the "Schlechte Verbindung" category, test.
 private struct FreezeTransitionRows: View {
     @Binding var transition: FreezeTransition
+    /// Freeze → Live: "Netz erholt sich" gets the breakdown before it (preroll).
+    var showsPreroll = false
     let help: String
     let test: TransitionTest
     /// One strength for the whole "Schlechte Verbindung" group (both transitions).
     @AppStorage(FreezeTransition.connectionStrengthKey) private var connectionStrength = 0.5
+    @AppStorage(FreezeTransition.recoveryPrerollKey) private var preroll = FreezeTransition.recoveryPrerollDefault
 
     var body: some View {
         Picker("Übergang", selection: $transition.kind) {
@@ -176,6 +180,21 @@ private struct FreezeTransitionRows: View {
         if transition.kind != .cut {
             DurationSlider(value: $transition.duration, range: FreezeTransition.durationRange,
                            help: "Wie lange der Übergang dauert.")
+        }
+        if showsPreroll, transition.kind == .recovery {
+            LabeledContent {
+                HStack {
+                    Slider(value: $preroll, in: FreezeTransition.recoveryPrerollRange)
+                    Text(preroll.formatted(.number.precision(.fractionLength(1))) + " s")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            } label: {
+                Text("Vorlauf")
+                    .onTapGesture(count: 2) { preroll = FreezeTransition.recoveryPrerollDefault }
+            }
+            .help("Wie lange das Netz im Freeze zuerst einbricht (Drops, Hänger, bis es unscharf ist), bevor es sich ins Livebild erholt. 0 s: kein Vorlauf. Läuft „Verbindung bricht ein“ gerade, entfällt der Vorlauf: die Erholung übernimmt den Effekt und schaltet ihn aus. Doppelklick auf „Vorlauf“: \(FreezeTransition.recoveryPrerollDefault.formatted(.number.precision(.fractionLength(1)))) s")
         }
         if transition.kind.category == .connection {
             LabeledContent {
