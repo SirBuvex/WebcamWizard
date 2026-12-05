@@ -247,7 +247,7 @@ struct SettingsAppearanceTab: View {
             }
             Section("Steuerung im Call") {
                 Toggle("Schwebende Steuerung (HUD) beim Start zeigen", isOn: $hudShowAtLaunch)
-                    .help("Das HUD liegt über allen Fenstern, auch über Videocall-Apps im Vollbild; ein- und ausblenden mit \(AppShortcut.hud.label).")
+                    .help("Das HUD liegt über allen Fenstern, auch über Videocall-Apps im Vollbild; ein- und ausblenden über das Menüleisten-Symbol.")
                 Toggle("Status im Dock-Symbol", isOn: $dockBadge)
                     .help("Zeigt am Dock-Symbol, wenn ein Freeze oder ein Effekt gesendet wird.")
             }

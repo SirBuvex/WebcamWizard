@@ -52,8 +52,8 @@ struct AppShortcut {
     static let formatPrevious = AppShortcut(.leftArrow, [.command, .option], label: "⌥⌘←")
     /// Alignment aid (only while a freeze goes out).
     static let align = AppShortcut("a", [.command, .option], label: "⌥⌘A")
-    /// Floating HUD on/off (⌥⌘H is "Hide Others").
-    static let hud = AppShortcut("h", [.command, .shift], label: "⇧⌘H")
+    // The floating HUD has no shortcut on purpose: ⇧⌘H opened the help in Discord, and app
+    // shortcuts only work while WebcamWizard is in front anyway. It opens from the menu bar extra.
     /// Log on/off.
     static let log = AppShortcut("l", [.command, .option], label: "⌥⌘L")
     /// All effects off.

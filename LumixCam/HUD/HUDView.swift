@@ -59,7 +59,7 @@ struct HUDContent: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("HUD ausblenden – \(AppShortcut.hud.label)")
+                .help("HUD ausblenden – wieder zeigen über das Menüleisten-Symbol")
                 .accessibilityLabel("HUD ausblenden")
             }
         }

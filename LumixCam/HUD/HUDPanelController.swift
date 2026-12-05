@@ -33,7 +33,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Shows and hides the floating HUD (⇧⌘H). The state lives in `UIKeys.hudVisible`, so menu
+/// Shows and hides the floating HUD (menu bar extra, menu „Steuerung“; no shortcut). The state lives in `UIKeys.hudVisible`, so menu
 /// items with `@AppStorage(UIKeys.hudVisible)` show it too.
 @MainActor
 final class HUDPanelController: ObservableObject {

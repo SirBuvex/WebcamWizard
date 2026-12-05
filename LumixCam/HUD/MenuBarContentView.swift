@@ -22,12 +22,11 @@ struct MenuBarContentView: View {
                 .padding([.horizontal, .top], HUDMetrics.padding)
             Divider().padding(.horizontal, 6)
             VStack(spacing: 0) {
-                MenuRowButton(hud.isVisible ? "HUD ausblenden" : "HUD zeigen",
-                              systemImage: hud.isVisible ? "rectangle.on.rectangle.slash" : "rectangle.on.rectangle",
-                              shortcut: AppShortcut.hud.label) {
+                MenuRowButton(hud.isVisible ? "Schwebende Steuerung ausblenden" : "Schwebende Steuerung zeigen",
+                              systemImage: hud.isVisible ? "rectangle.on.rectangle.slash" : "rectangle.on.rectangle") {
                     hud.toggle(model: model)
                 }
-                .help("Schwebendes Bedienfeld über allen Fenstern, auch über Discord/Zoom im Vollbild – \(AppShortcut.hud.label)")
+                .help("Schwebendes Bedienfeld (HUD) über allen Fenstern, auch über Discord/Zoom im Vollbild")
                 MenuRowButton("WebcamWizard öffnen", systemImage: "macwindow") {
                     MainWindowOpener.open(openWindow: openWindow)
                 }
