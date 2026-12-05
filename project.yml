@@ -63,8 +63,8 @@ targets:
         PRODUCT_NAME: WebcamWizard
         # The extension (base values above) is 1.3.2 (10) since the new bundle IDs.
         # Raise the base values above when the extension changes (the app updates it by its build number).
-        MARKETING_VERSION: "1.7.19"
-        CURRENT_PROJECT_VERSION: "46"
+        MARKETING_VERSION: "1.7.20"
+        CURRENT_PROJECT_VERSION: "47"
         ASSETCATALOG_COMPILER_APPICON_NAME: WebcamWizard
 
   LumixCameraExtension:
