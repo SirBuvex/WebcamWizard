@@ -1060,9 +1060,7 @@ private struct BurstEffectRow: View {
         DisclosureGroup(isExpanded: $expanded) {
             Text(kind.summary).font(.caption).foregroundStyle(.secondary)
             EffectSlider(title: "Stärke", value: setting.strength)
-                .help(kind == .connBreakdown
-                    ? "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang der Hänger ist und wie lange es schlecht bleibt."
-                    : "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
+                .help(kind.strengthHelp)
             EffectSlider(title: "Häufigkeit", value: setting.frequency)
                 .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
         } label: {
@@ -1103,7 +1101,7 @@ private struct EffectSlider: View {
     }
 }
 
-/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘5, ⌃⌥⌘1 … ⌃⌥⌘7 (jetzt auslösen) and ⌥⌘0
+/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘7, ⌃⌥⌘1 … ⌃⌥⌘9 (jetzt auslösen) and ⌥⌘0
 /// (work wherever the sidebar is scrolled).
 struct EffectsMenuItems: View {
     @ObservedObject var effects = LiveEffectsController.shared
