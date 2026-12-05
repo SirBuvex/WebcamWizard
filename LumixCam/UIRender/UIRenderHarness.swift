@@ -66,7 +66,7 @@ enum UIRenderHarness {
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], !home.isEmpty else {
             fail("CFFIXED_USER_HOME ist nicht gesetzt – nur über scripts/render-ui.sh starten.", code: 2)
         }
-        guard let bundleID = Bundle.main.bundleIdentifier, bundleID != "com.lumixcam.LumixCam" else {
+        guard let bundleID = Bundle.main.bundleIdentifier, !["com.webcamwizard.WebcamWizard", "com.lumixcam.LumixCam"].contains(bundleID) else {
             fail("Bundle-ID der echten App – nur über scripts/render-ui.sh starten (eigene Bundle-ID für die Einstellungen).", code: 3)
         }
         guard let folder = argument(after: "-renderUI") else { fail("Ausgabeordner fehlt.", code: 4) }

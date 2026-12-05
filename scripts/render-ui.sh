@@ -17,7 +17,7 @@ OUT="$1"
 FILTER="${2:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC_APP="$ROOT/build/Build/Products/Debug/WebcamWizard.app"
-RENDER_ID="com.lumixcam.LumixCam.uirender"
+RENDER_ID="com.webcamwizard.WebcamWizard.uirender"
 TIMEOUT=120
 
 if [ ! -d "$SRC_APP" ]; then
@@ -29,7 +29,7 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/webcamwizard-render.XXXXXX")"
 cleanup() {
-    # Only the throwaway domain of the render copy; never com.lumixcam.LumixCam.
+    # Only the throwaway domain of the render copy; never the real app domain (com.webcamwizard.WebcamWizard).
     defaults delete "$RENDER_ID" >/dev/null 2>&1 || true
     rm -f "$HOME/Library/Preferences/$RENDER_ID.plist"
     rm -rf "$WORK"

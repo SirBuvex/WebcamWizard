@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Sidebar tab "Passe-partout" (1.7.5): on/off, format, own ratio (taken over with ⏎), bar color and
-/// the transition of the bars. The live header switch and the toolbar format menu stay as shortcuts;
+/// the transition of the bars. The switch and the format menu beside it (live header, toolbar) stay as shortcuts;
 /// all of these use the same model properties and keys.
 struct PassepartoutTab: View {
     @EnvironmentObject var model: AppModel
@@ -43,7 +43,7 @@ struct PassepartoutTab: View {
 }
 
 extension AppModel {
-    /// Label of a passe-partout format choice (format picker of this tab and the format menu).
+    /// Label of a passe-partout format choice (format picker of this tab and `PassepartoutFormatMenu`).
     func passepartoutChoiceLabel(_ key: String) -> String {
         if key == Self.passepartoutCustomKey {
             return "Eigenes (\(Self.ratioText(passepartoutCustomWidth, passepartoutCustomHeight)))"

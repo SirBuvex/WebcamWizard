@@ -64,6 +64,7 @@
         }
       ],
       "lighting" : "combined",
+      "name" : "Funkeln",
       "position" : {
         "scale" : 1,
         "translation-in-points" : [
@@ -146,6 +147,7 @@
         }
       ],
       "lighting" : "individual",
+      "name" : "Zauberstab",
       "position" : {
         "scale" : 1,
         "translation-in-points" : [
@@ -266,21 +268,10 @@
               31
             ]
           }
-        },
-        {
-          "hidden" : true,
-          "image-name" : "Kamera.svg",
-          "name" : "Kamera",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              -91,
-              5
-            ]
-          }
         }
       ],
       "lighting" : "individual",
+      "name" : "Kamera",
       "opacity" : 1,
       "position" : {
         "scale" : 1,
@@ -353,30 +344,6 @@
       ]
     },
     {
-      "blur-material" : null,
-      "layers" : [
-
-      ],
-      "lighting" : "individual",
-      "name" : "Group",
-      "position" : {
-        "scale" : 1,
-        "translation-in-points" : [
-          0,
-          0
-        ]
-      },
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0
-      },
-      "specular" : false,
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0
-      }
-    },
-    {
       "blur-material" : 1,
       "layers" : [
         {
@@ -407,6 +374,7 @@
         }
       ],
       "lighting" : "individual",
+      "name" : "Netz",
       "opacity-specializations" : [
         {
           "appearance" : "tinted",

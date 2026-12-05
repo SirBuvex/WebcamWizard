@@ -40,7 +40,7 @@ final class FreezeLibrary: ObservableObject {
     nonisolated static let directory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.lumixcam.LumixCam")
+        return base.appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.webcamwizard.WebcamWizard")
             .appendingPathComponent("Freezes", isDirectory: true)
     }()
 

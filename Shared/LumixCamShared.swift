@@ -12,7 +12,7 @@ enum LumixCamShared {
     static let sourceStreamUUID = UUID(uuidString: "0F2E6B1A-7C3D-4E5F-8A9B-2C3D4E5F6A7B")!
     static let sinkStreamUUID = UUID(uuidString: "9B8A7C6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D")!
 
-    static let extensionBundleID = "com.lumixcam.LumixCam.CameraExtension"
+    static let extensionBundleID = "com.webcamwizard.WebcamWizard.CameraExtension"
 
     static let width = 1920
     static let height = 1080
