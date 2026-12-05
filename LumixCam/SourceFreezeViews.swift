@@ -198,6 +198,9 @@ struct FreezeSection: View {
         Text("Format, Passe-partout mit Übergängen, LUT, Bildregler und Effekte gelten auch für einen Freeze und lassen sich währenddessen ändern.")
             .font(.caption).foregroundStyle(.secondary)
 
+        Text("Ausrichthilfe (nur Vorschau)").font(.subheadline.weight(.semibold)).padding(.top, 4)
+        AlignmentAidControls()
+
         FreezeTransitionPicker(title: "Übergang in Galerie-Freeze", transition: $model.galleryTransition)
             .help("Gilt für die ganze Galerie: mit diesem Übergang wechselt der Stream zu einem Freeze, den du unten anklickst. Zum Ausprobieren einfach ein Bild der Galerie anklicken.")
         gallery

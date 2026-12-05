@@ -28,10 +28,22 @@ struct PreviewView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var preview: PreviewState
     @EnvironmentObject var webcam: WebcamController
+    @ObservedObject private var aid = AlignmentAidController.shared
+
+    /// Alignment aid on screen: live with the freeze over it instead of what is sent.
+    private var aligned: AlignmentFrame? { model.freezeActive && aid.active ? preview.alignment : nil }
 
     var body: some View {
-        PreviewLayout(frozen: model.freezeActive, status: statusText) {
-            if let output = preview.output {
+        PreviewLayout(frozen: model.freezeActive, frameColor: aligned != nil ? .orange : .cyan, status: statusText) {
+            if let aligned {
+                // Same geometry as the output (format, crop, bars, mirroring) – only for the eye.
+                OutputFramePreview(frame: aligned.frame, mirror: model.mirror)
+                    .padding(12)
+                    .overlay(alignment: .bottomLeading) {
+                        AlignmentMatchBadge(match: aligned.match)
+                            .padding(20)
+                    }
+            } else if let output = preview.output {
                 // With AF OFF there is no active AF area, so no frame. A click turns AF back on
                 // and puts the AF area there.
                 OutputFramePreview(frame: output,
@@ -54,16 +66,22 @@ struct PreviewView: View {
             }
         } banner: {
             VStack(alignment: .leading, spacing: 6) {
-                freezeOrDemoBanner
+                if aligned != nil { AlignmentBanner() } else { freezeOrDemoBanner }
                 EffectsBanner()
             }
         } inset: {
-            // While frozen: the real live picture, small, so you see what happens meanwhile.
-            if model.freezeActive, let live = preview.image {
+            // While aligning it is the other way round: the freeze that is really sent, small.
+            if aligned != nil, let sent = preview.output?.image {
+                PreviewSentInset(image: sent)
+            } else if model.freezeActive, aligned == nil, let live = preview.image {
+                // While frozen: the real live picture, small, so you see what happens meanwhile.
                 PreviewLiveInset(image: live, mirror: model.mirror)
             }
         } action: {
-            FreezeButton()
+            HStack(spacing: 8) {
+                AlignmentAidButton()
+                FreezeButton()
+            }
         }
     }
 
