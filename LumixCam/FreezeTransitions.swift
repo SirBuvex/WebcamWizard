@@ -1050,7 +1050,7 @@ fileprivate final class ConnectionRun {
     var accumulator: CIImageAccumulator?
     var previousLive: CIImage?
     var datamosh = DatamoshOptions()
-    var flow: CIImageAccumulator?
+    var codec: CodecMosh?
     // Realistic call (blocks, recovery).
     var stream: CallStream?
     /// "Netz erholt sich" with preroll: the breakdown on the freeze and its last frame.
@@ -1254,17 +1254,15 @@ extension FreezeTransitionRenderer {
             .cropped(to: r)
     }
 
-    /// Datamosh: the new stream's motion is applied to the old picture as reference – its pixels
-    /// get dragged and smeared by the movement, the new picture leaks in as residue; then a hard
-    /// jump to the clean picture (the keyframe). Feedback buffer: a `CIImageAccumulator`.
-    /// Styles (`DatamoshOptions`): classic, smear (the motion field persists, pixels keep
-    /// wandering; own strength and duration), macroblocks (one vector per block), chroma (the
-    /// brightness is right, the colours trail on the old reference).
+    /// Datamosh: the keyframe of the new picture is dropped, its delta frames decode on the old
+    /// picture as reference (`CodecMosh`: block motion and residual), then a hard jump to the clean
+    /// picture (the keyframe) after `Mosh-Dauer`. Styles (`DatamoshOptions`): classic, duplicated
+    /// delta frames (smear/bloom), packet loss; "Farbschlieren" is a Core Image look of its own.
     private func datamosh(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double,
                           elapsed: Double, duration: Double, hang: Double) -> CIImage {
         let o = run.datamosh
         let keyframeReached: Bool
-        if o.style == .smear {
+        if o.style.usesCodec {
             keyframeReached = elapsed >= min(hang * duration + o.smearDuration, duration * 0.95)
         } else {
             keyframeReached = q >= 0.55 + 0.25 * s + 0.1 * run.variant
@@ -1273,8 +1271,12 @@ extension FreezeTransitionRenderer {
         run.previousLive = b
         if keyframeReached {
             run.accumulator = nil
-            run.flow = nil
+            run.codec = nil
             return b
+        }
+        if o.style.usesCodec {
+            if run.codec == nil { run.codec = CodecMosh(rect: r, reference: run.held, seed: run.seed) }
+            return run.codec?.frame(b, params: o.codecParams(strength: s)) ?? b
         }
         if run.accumulator == nil {
             run.accumulator = CIImageAccumulator(extent: r, format: .RGBAh)
@@ -1282,71 +1284,17 @@ extension FreezeTransitionRenderer {
         }
         guard let acc = run.accumulator else { return b }
         let w = r.width
-        switch o.style {
-        case .classic, .chroma:
-            // Motion map: x ← change in red, y ← change in blue, blurred into coherent patches.
-            let map = Mosh.motionMap(b, prev, r, blur: 10 * w / 1920)
-            let displaced = acc.image().clampedToExtent()
-                .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (300 + 900 * s) * w / 1920])
-                .cropped(to: r)
-            var moshed = Mosh.addResidue(displaced, b: b, prev: prev, r)
-            // A little of the new picture leaks in on every frame (intra refresh).
-            moshed = Self.dissolve(moshed, b, 0.008 + 0.02 * (1 - s)).settingAlphaOne(in: r).cropped(to: r)
-            if o.style == .classic {
-                acc.setImage(moshed)
-                return acc.image()
-            }
-            // Chroma: the accumulator keeps the moshed colours, the brightness comes from the new
-            // picture; the trailing colours shown a little more saturated.
-            acc.setImage(Mosh.clamp(moshed, r))
-            let colours = acc.image().applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.15 + 0.35 * s])
-            return b.applyingFilter("CILuminosityBlendMode", parameters: [kCIInputBackgroundImageKey: colours]).cropped(to: r)
-        case .blocks:
-            let mb = max((16 * r.height / 270).rounded(), 4)
-            let map = Mosh.motionMap(b, prev, r, blur: 4 * w / 1920, block: mb)
-            let displaced = acc.image().clampedToExtent()
-                .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (250 + 750 * s) * w / 1920])
-                .cropped(to: r)
-            var moshed = Mosh.addResidue(displaced, b: b, prev: prev, r)
-            var rng = SplitMix64(seed: run.seed ^ UInt64(max(elapsed, 0) * 30) &* 0xA24B_AED4_963E_E407)
-            moshed = Self.blockMix(b, moshed, r, keep: 0.006 + 0.02 * (1 - s), block: mb, rng: &rng)
-            acc.setImage(Mosh.clamp(moshed, r))
-            return acc.image()
-        case .smear:
-            // The motion field persists: new motion is added, old motion fades only slowly, so the
-            // pixels keep wandering where something moved.
-            let k = o.smear
-            let fresh = Mosh.motionMap(b, prev, r, blur: 12 * w / 1920)
-            if run.flow == nil {
-                run.flow = CIImageAccumulator(extent: r, format: .RGBAh)
-                run.flow?.setImage(fresh)
-            } else if let flow = run.flow {
-                // field = 0.5 + keep · (field − 0.5) + (fresh − 0.5)
-                let keep = 0.88 + 0.1 * k // per frame
-                let decayed = flow.image().applyingFilter("CIColorMatrix", parameters: [
-                    "inputRVector": CIVector(x: keep, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: keep, z: 0, w: 0),
-                    "inputBVector": CIVector(x: 0, y: 0, z: keep, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-                    "inputBiasVector": CIVector(x: 0.5 - 0.5 * keep, y: 0.5 - 0.5 * keep, z: 0.5 - 0.5 * keep, w: 0),
-                ])
-                let added = Mosh.matrix(fresh, 0.5, bias: 0.25, yFromBlue: false)
-                    .applyingFilter("CILinearLightBlendMode", parameters: [kCIInputBackgroundImageKey: decayed])
-                flow.setImage(Mosh.clamp(added, r))
-            }
-            guard let flow = run.flow else { return b }
-            // Amplify the persistent field around 0.5 so slow drift stays visible.
-            let gain = 1 + 1.5 * k
-            let field = flow.image().applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: gain, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: gain, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: gain, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-                "inputBiasVector": CIVector(x: 0.5 - 0.5 * gain, y: 0.5 - 0.5 * gain, z: 0.5 - 0.5 * gain, w: 0),
-            ]).applyingFilter("CIColorClamp")
-            let displaced = acc.image().clampedToExtent()
-                .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": field, kCIInputScaleKey: (40 + 260 * k) * (0.6 + 0.8 * s) * w / 1920])
-                .cropped(to: r)
-            let moshed = Mosh.addResidue(displaced, b: b, prev: prev, r, k: 0.35)
-            acc.setImage(Mosh.clamp(moshed, r))
-            return acc.image()
-        }
+        // Farbschlieren: motion map from the colour change, the accumulator keeps the moshed
+        // colours, the brightness comes from the new picture.
+        let map = Mosh.motionMap(b, prev, r, blur: 10 * w / 1920)
+        let displaced = acc.image().clampedToExtent()
+            .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (300 + 900 * s) * w / 1920])
+            .cropped(to: r)
+        var moshed = Mosh.addResidue(displaced, b: b, prev: prev, r)
+        moshed = Self.dissolve(moshed, b, 0.008 + 0.02 * (1 - s)).settingAlphaOne(in: r).cropped(to: r)
+        acc.setImage(Mosh.clamp(moshed, r))
+        let colours = acc.image().applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.15 + 0.35 * s])
+        return b.applyingFilter("CILuminosityBlendMode", parameters: [kCIInputBackgroundImageKey: colours]).cropped(to: r)
     }
 
     /// Live is back, but 2–4 rectangles (on the macroblock grid) still show the old picture,

@@ -7,13 +7,15 @@ import Foundation
 // MARK: Datamosh options
 
 /// Look of the datamosh (freeze transition "Datamosh" and burst ⌃⌥⌘5). Raw values are stored.
+/// Since 1.7.11 the first three run on `CodecMosh` (block motion estimation, motion compensation
+/// and residual on a wrong reference, like a real decoder); "Farbschlieren" stays a Core Image look.
 enum DatamoshStyle: String, CaseIterable, Identifiable {
-    /// Keyframe removed: the new picture's motion drags the pixels of the hung picture (up to 1.7.7 the only one).
+    /// Keyframe dropped: the live delta frames decode on the hung picture.
     case classic
-    /// P-frame duplication ("bloom"): the motion vectors are repeated, the pixels keep wandering
-    /// in the direction they moved, even when the movement has stopped.
+    /// Keyframe dropped and every delta frame decoded several times ("duplicate delta frames",
+    /// overdelta): the motion is applied again and again, pixels flow on and bloom.
     case smear
-    /// Motion vectors per macroblock: the old picture moves in hard-edged blocks, stair steps.
+    /// Keyframe dropped plus packet loss: runs of macroblocks with garbage vectors and colour drift.
     case blocks
     /// Brightness decodes correctly, the colour residue lands on the wrong reference: colours trail.
     case chroma
@@ -22,43 +24,81 @@ enum DatamoshStyle: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .classic: "Klassisch (Keyframe fehlt)"
-        case .smear: "Bewegungs-Verschmieren"
-        case .blocks: "Makroblöcke"
+        case .smear: "Delta-Frames wiederholt (Smear)"
+        case .blocks: "Paketverlust (Makroblöcke)"
         case .chroma: "Farbschlieren"
         }
     }
 
     var summary: String {
         switch self {
-        case .classic: "Die Bewegung des neuen Bilds zieht die Pixel des hängenden Bilds mit, bis ein Keyframe alles ersetzt."
-        case .smear: "Die Pixel wandern mit der Bewegung immer weiter, auch wenn sie aufhört – wie wiederholte Bewegungsdaten (P-Frame-Bloom). Stärke und Dauer stellst du unten ein."
-        case .blocks: "Die Bewegung greift in ganzen Makroblöcken: das alte Bild verschiebt sich in harten Blöcken und Treppen."
+        case .classic: "Der Keyframe fehlt: die Bewegungsdaten des Livebilds schieben die Pixel des hängenden Bilds in Makroblöcken weiter, Änderungen malen darüber – bis ein Keyframe alles ersetzt."
+        case .smear: "Wie Klassisch, aber jeder Delta-Frame wird mehrmals dekodiert: die Bewegung wird immer wieder angewendet, Pixel fließen weiter und blühen auf (Motion-Smear)."
+        case .blocks: "Wie Klassisch, dazu gehen Pakete verloren: Läufe von Makroblöcken landen an falscher Stelle, mit leichter Farbdrift."
         case .chroma: "Die Helligkeit stimmt schon, aber die Farben hängen am alten Bild und ziehen bunte Schlieren hinter der Bewegung her."
         }
     }
+
+    /// Runs on the codec emulation (has Mosh-Dauer and Bitrate).
+    var usesCodec: Bool { self != .chroma }
 }
 
 /// Options of the datamosh, one setting for the transition and the burst (read when one starts).
 struct DatamoshOptions: Equatable {
     var style: DatamoshStyle = .classic
-    /// "Bewegungs-Verschmieren": how far the pixels travel and how long the motion lasts, 0 … 1.
+    /// Up to 1.7.10 "Verschmieren" 0 … 1; read only to derive `duplicates` when that is not stored.
     var smear = 0.5
-    /// "Bewegungs-Verschmieren": seconds the pixels wander until the keyframe.
+    /// Seconds until the keyframe comes (all codec styles; up to 1.7.10 only "Bewegungs-Verschmieren").
     var smearDuration = 1.6
+    /// "Delta-Frames wiederholt": extra decodes per delta frame, 1 … 20.
+    var duplicates = 4
+    /// Bitrate 0 (very low: coarse residual, errors stay) … 1 (high).
+    var bitrate = 0.5
+    /// "Paketverlust": how much is lost, 0 … 1.
+    var corrupt = 0.4
 
     static let styleKey = "datamosh.style"
     static let smearKey = "datamosh.smearStrength"
     static let smearDurationKey = "datamosh.smearDuration"
+    static let duplicatesKey = "datamosh.duplicates"
+    static let bitrateKey = "datamosh.bitrate"
+    static let corruptKey = "datamosh.corrupt"
     static let smearDurationRange = 0.5 ... 5.0
     static let smearDurationDefault = 1.6
+    static let duplicatesRange = 1 ... 20
 
     static var current: DatamoshOptions {
         let d = UserDefaults.standard
+        let smear = min(max(d.object(forKey: smearKey) as? Double ?? 0.5, 0), 1)
+        func unit(_ key: String, _ def: Double) -> Double { min(max(d.object(forKey: key) as? Double ?? def, 0), 1) }
         return DatamoshOptions(
             style: d.string(forKey: styleKey).flatMap(DatamoshStyle.init(rawValue:)) ?? .classic,
-            smear: min(max(d.object(forKey: smearKey) as? Double ?? 0.5, 0), 1),
+            smear: smear,
             smearDuration: min(max(d.object(forKey: smearDurationKey) as? Double ?? smearDurationDefault,
-                                   smearDurationRange.lowerBound), smearDurationRange.upperBound))
+                                   smearDurationRange.lowerBound), smearDurationRange.upperBound),
+            duplicates: min(max(d.object(forKey: duplicatesKey) as? Int ?? (1 + Int((smear * 8).rounded())),
+                                duplicatesRange.lowerBound), duplicatesRange.upperBound),
+            bitrate: unit(bitrateKey, 0.5),
+            corrupt: unit(corruptKey, 0.4))
+    }
+
+    /// Residual quantiser step for a bitrate: 3 (high) … 33 (very low).
+    static func quantizer(bitrate b: Double) -> Int { 3 + Int((30 * pow(1 - min(max(b, 0), 1), 1.5)).rounded()) }
+
+    /// Parameters of the codec emulation for this style; `s`: strength of the burst/transition.
+    func codecParams(strength s: Double) -> CodecMosh.Params {
+        var p = CodecMosh.Params()
+        p.quantizer = Self.quantizer(bitrate: bitrate)
+        switch style {
+        case .smear: p.speed = 1 + duplicates
+        case .blocks:
+            p.corruptRate = 0.08 + 0.4 * corrupt
+            p.corruptAmount = 0.03 + 0.2 * corrupt
+        default: break
+        }
+        // A stronger burst: a little lower bitrate on top.
+        p.quantizer += Int((6 * s).rounded())
+        return p
     }
 }
 
@@ -172,9 +212,8 @@ final class KeyframeLossRun {
     let keyframe: Double
     private let stale: CIImage?
     private var held: CIImage?
-    private var accumulator: CIImageAccumulator?
-    private var previous: CIImage?
-    /// Per run: grey or stale reference, tint, vector scale.
+    private var codec: CodecMosh?
+    /// Per run: grey or stale reference, grey level.
     private let greyReference: Bool
     private let variant: Double
 
@@ -206,38 +245,20 @@ final class KeyframeLossRun {
     var reference: String { greyReference ? "grau" : "alt" }
 
     func frame(_ b: CIImage, _ r: CGRect, elapsed t: Double) -> CIImage {
-        if t >= keyframe { accumulator = nil; return b }
+        if t >= keyframe { codec = nil; return b }
         if t < hang {
             if held == nil || held?.extent != r { held = CallCodec.snapshot(b, r) }
-            previous = b
             return held ?? b
         }
-        let w = r.width, s = strength
-        let mb = max((16 * r.height / 360).rounded(), 4) // macroblocks of a 360p stream
-        if accumulator == nil || accumulator?.extent != r {
-            let acc = CIImageAccumulator(extent: r, format: .RGBAh)
-            let base: CIImage
-            if !greyReference, let stale, stale.extent == r {
-                base = stale
-            } else {
-                // Decoders fill a missing reference with mid grey (slightly green in YUV).
-                let g = 0.47 + 0.06 * variant
-                base = CIImage(color: CIColor(red: g - 0.02, green: g + 0.01, blue: g - 0.02)).cropped(to: r)
-            }
-            acc?.setImage(base)
-            accumulator = acc
-            if previous == nil { previous = held ?? b }
+        if codec == nil || codec?.rect != r {
+            // Since 1.7.11 on the codec emulation: real block motion and residual on the wrong
+            // reference (grey, slightly green like a decoder without reference, or an old picture).
+            let ref: CIImage? = (!greyReference && stale?.extent == r) ? stale : nil
+            codec = CodecMosh(rect: r, reference: ref, grey: 0.47 + 0.06 * variant, seed: seed)
         }
-        guard let acc = accumulator, let prev = previous else { return b }
-        // Motion vectors per macroblock drag the wrong reference.
-        let map = Mosh.motionMap(b, prev, r, blur: 6 * w / 1920, block: mb)
-        var out = acc.image().clampedToExtent()
-            .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (120 + 380 * s) * w / 1920])
-            .cropped(to: r)
-        // Residue: where the picture changes, the change is painted on top (ghost edges).
-        out = Mosh.addResidue(out, b: b, prev: prev, r)
-        acc.setImage(Mosh.clamp(out, r))
-        previous = b
-        return acc.image()
+        var p = CodecMosh.Params()
+        // Stronger: lower bitrate – the corrections stay coarser, errors drift more.
+        p.quantizer = 4 + Int((14 * strength).rounded())
+        return codec?.frame(b, params: p) ?? b
     }
 }
