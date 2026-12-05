@@ -11,6 +11,8 @@ import SwiftUI
 enum LiveEffectKind: String, CaseIterable, Identifiable {
     // Raw values are part of the settings keys; keep them.
     case badSignal, glitch, vhs, freezeFake
+    /// Continuous: the call sends at a reduced resolution (group "Schlechte Verbindung").
+    case lowResolution
     /// Bursts built from the "Schlechte Verbindung" transitions (hang, artefacts, back to live).
     case connFrameDrops, connRowRebuild, connBlockRebuild, connBlurSharpen, connDatamosh, connFrozenRegions
     var id: String { rawValue }
@@ -47,6 +49,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "Glitch"
         case .vhs: "VHS / Rauschen"
         case .freezeFake: "Einfrieren-Fake"
+        case .lowResolution: "Schlechte Auflösung"
         default: transition?.label ?? rawValue
         }
     }
@@ -57,6 +60,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "bolt.horizontal"
         case .vhs: "tv"
         case .freezeFake: "pause.rectangle"
+        case .lowResolution: "square.grid.3x3"
         case .connFrameDrops: "film.stack"
         case .connRowRebuild: "text.alignleft"
         case .connBlockRebuild: "square.grid.2x2"
@@ -72,6 +76,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "Ab und zu kurze digitale Störungen: versetzte Zeilen, verschobene Farbkanäle, Körnung."
         case .vhs: "Dauernd wie ein altes Videoband: blasse, verschmierte Farben, Rauschen, Zeilen; ab und zu Spurlage-Störungen."
         case .freezeFake: "Das Bild bleibt ab und zu kurz hängen, als wäre die Verbindung weg, und läuft dann weiter."
+        case .lowResolution: "Dauernd so, als hätte der Call die Auflösung heruntergeregelt: weich, matschig, leichte Kompressionsblöcke, weniger Farbe, bei viel Stärke stockender. Schwankend: wechselt in Stufen wie eine adaptive Bitrate."
         case .connFrameDrops: "Das Bild hängt kurz, dann läuft es stockend weiter (fehlende und doppelte Bilder), bis es sich fängt."
         case .connRowRebuild: "Das Bild hängt, dann baut sich das aktuelle ruckweise von oben nach unten neu auf."
         case .connBlockRebuild: "Das Bild hängt, dann springen Makroblöcke in zufälliger Reihenfolge aufs aktuelle Bild, einige kurz mit falscher Farbe."
@@ -81,13 +86,14 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘4 (⌥⌘0: all off). The bursts have none (they have a trigger).
+    /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘5 (⌥⌘0: all off). The bursts have none (they have a trigger).
     var shortcutKey: Character? {
         switch self {
         case .badSignal: "1"
         case .glitch: "2"
         case .vhs: "3"
         case .freezeFake: "4"
+        case .lowResolution: "5"
         default: nil
         }
     }
@@ -105,6 +111,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
     var frequencyHelp: String {
         switch self {
         case .vhs: "Wie oft zusätzlich Spurlage-Störungen durchs Bild laufen (selten: etwa alle 25 s, oft: alle 1–2 s)."
+        case .lowResolution: "Wie oft die Auflösung wechselt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         default: "Wie oft der Effekt auftritt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         }
     }
@@ -116,6 +123,8 @@ struct LiveEffectSetting: Equatable {
     var strength = 0.5
     /// 0 … 1
     var frequency = 0.5
+    /// Only "Schlechte Auflösung": the resolution changes in steps over time.
+    var fluctuating = false
 }
 
 typealias LiveEffectSettings = [LiveEffectKind: LiveEffectSetting]
@@ -154,6 +163,11 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     /// Last sent picture (for the stutter of "bad signal").
     private var previous: (time: Double, image: CGImage)?
     private var stutterHold: (step: UInt64, image: CGImage)?
+    /// "Schlechte Auflösung": current rung of the resolution ladder, next change (fluctuating),
+    /// last sent picture for the reduced frame rate.
+    private var lowResRung: Int?
+    private var lowResNextAt = 0.0
+    private var lowResHold: (slot: Int, image: CGImage)?
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
@@ -168,6 +182,9 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     func burst(_ kind: LiveEffectKind) -> (start: Double, duration: Double)? {
         lock.withLock { states[kind]?.event.map { ($0.start, $0.duration) } }
     }
+
+    /// Height of the current rung of "Schlechte Auflösung" when fluctuating (else nil); for tests.
+    var lowResRungHeight: Double? { lock.withLock { lowResRung.map { Self.lowResLadder[$0] } } }
 
     /// Starts one burst of a "Schlechte Verbindung" effect with the next frame, also when it is
     /// not switched on (ignored while one of it runs). Returns its duration in seconds.
@@ -192,6 +209,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             renderers = [:]
             held = nil
             stutterHold = nil
+            lowResRung = nil
+            lowResHold = nil
         }
     }
 
@@ -210,6 +229,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         case .glitch: return (0.15 + 0.7 * s) * k
         case .vhs: return (0.5 + 1.5 * s) * k
         case .freezeFake: return (0.5 + 3.5 * s) * k
+        case .lowResolution: return 0
         default: return min(max((0.6 + 1.9 * min(max(s, 0), 1)) * (0.85 + 0.3 * u), 0.6), 2.5)
         }
     }
@@ -221,7 +241,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         let settings = _settings
         // Burst scheduling.
         var active: [LiveEffectKind: (Event, LiveEffectSetting)] = [:]
-        for kind in LiveEffectKind.allCases {
+        for kind in LiveEffectKind.allCases where kind != .lowResolution {
             let s = settings[kind] ?? LiveEffectSetting()
             var state = states[kind]
             if let e = state?.event, now - e.start >= e.duration {
@@ -264,10 +284,24 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         }
 
         let vhsOn = settings[.vhs]?.enabled == true
-        guard vhsOn || !active.isEmpty else {
+        let lowRes = settings[.lowResolution].flatMap { $0.enabled ? $0 : nil }
+        if lowRes == nil { lowResRung = nil; lowResHold = nil }
+        guard vhsOn || lowRes != nil || !active.isEmpty else {
             stutterHold = nil
             remember(image, now: now, owned: false)
             return image
+        }
+
+        // Reduced frame rate of "Schlechte Auflösung": repeat the last sent picture.
+        var lowResSlot: Int?
+        if let lowRes {
+            let fps = Self.lowResFrameRate(strength: lowRes.strength)
+            if fps < 30 {
+                let slot = Int(now * fps)
+                if let hold = lowResHold, hold.slot == slot,
+                   hold.image.width == image.width, hold.image.height == image.height { return hold.image }
+                lowResSlot = slot
+            }
         }
 
         let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
@@ -293,6 +327,9 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             img = renderer.render(transition, from: CIImage(cgImage: heldImage), to: img, rect: rect,
                                   progress: elapsed / event.duration, elapsed: elapsed, seed: event.seed,
                                   duration: event.duration, strength: event.strength)
+        }
+        if let lowRes {
+            img = Self.lowResolution(img, rect, height: lowResHeight(lowRes, now: now), strength: lowRes.strength)
         }
         if vhsOn, let s = settings[.vhs] {
             var burst = 0.0
@@ -320,6 +357,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             return image
         }
         remember(out, now: now, owned: true)
+        if let lowResSlot { lowResHold = (lowResSlot, out) } else { lowResHold = nil }
         return out
     }
 
@@ -327,6 +365,73 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     /// copied when it is needed: at the start of a fake freeze).
     private func remember(_ image: CGImage, now: Double, owned: Bool) {
         previous = owned ? (now, image) : nil
+    }
+
+    // MARK: Low resolution
+
+    /// Resolution ladder of a video call (picture height in lines).
+    static let lowResLadder: [Double] = [1080, 720, 540, 432, 360, 288, 240, 180, 144, 108]
+
+    /// Height the strength stands for: 720 lines (0 %) … 144 lines (100 %), geometric.
+    static func lowResTargetHeight(strength s: Double) -> Double {
+        720 * pow(144.0 / 720, min(max(s, 0), 1))
+    }
+
+    /// Frame rate the call sends at: 30 (up to 40 %), 20 (up to 75 %), else 15 fps.
+    static func lowResFrameRate(strength s: Double) -> Double {
+        s < 0.4 ? 30 : (s < 0.75 ? 20 : 15)
+    }
+
+    /// Current height: constant, or (fluctuating) a rung of the ladder around the target that
+    /// changes like an adaptive bitrate – sudden drops by one or two rungs, slow climbs back.
+    private func lowResHeight(_ s: LiveEffectSetting, now: Double) -> Double {
+        let target = Self.lowResTargetHeight(strength: s.strength)
+        guard s.fluctuating else { lowResRung = nil; return target }
+        let ladder = Self.lowResLadder
+        let t = ladder.indices.min { abs(ladder[$0] - target) < abs(ladder[$1] - target) } ?? 1
+        let lo = max(t - 2, 0), hi = min(t + 2, ladder.count - 1)
+        guard var rung = lowResRung else {
+            lowResRung = t
+            lowResNextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.5 ... 1.5)
+            return ladder[t]
+        }
+        if now >= lowResNextAt {
+            if Double.random(in: 0 ... 1) < 0.35 || rung <= lo {
+                rung += Double.random(in: 0 ... 1) < 0.4 ? 2 : 1 // congestion: drop
+            } else {
+                rung -= 1 // recovering: one rung better
+            }
+            lowResNextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.5 ... 1.5)
+        }
+        rung = min(max(rung, lo), hi)
+        lowResRung = rung
+        return ladder[rung]
+    }
+
+    /// Sent as if the call had turned the resolution down to `height` lines: Lanczos down, a
+    /// little compression (8×8 blocks mixed in weakly, fewer tones, less colour), soft bilinear
+    /// up-scaling with a light blur on top (mushy, not pixelated).
+    static func lowResolution(_ img: CIImage, _ r: CGRect, height: Double, strength s: Double) -> CIImage {
+        let f = min(height / r.height, 1)
+        var small = img
+        if f < 0.98 {
+            small = img.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: f, kCIInputAspectRatioKey: 1])
+        }
+        let e = small.extent
+        small = small.applyingFilter("CIColorControls", parameters: [
+            kCIInputSaturationKey: 1 - 0.3 * s, kCIInputContrastKey: 1 - 0.06 * s, kCIInputBrightnessKey: 0,
+        ])
+        let blocks = small.clampedToExtent()
+            .applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: CIVector(x: e.minX, y: e.minY), kCIInputScaleKey: 8])
+            .cropped(to: e)
+        small = FreezeTransitionRenderer.dissolve(small, blocks, 0.08 + 0.14 * s).cropped(to: e)
+        small = small.applyingFilter("CIColorPosterize", parameters: ["inputLevels": 40 - 22 * s])
+        guard f < 0.98 else { return small.cropped(to: r) }
+        let up = small.clampedToExtent()
+            .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY)
+                .concatenating(CGAffineTransform(scaleX: r.width / e.width, y: r.height / e.height)))
+        return up.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.4 / f])
+            .cropped(to: r)
     }
 
     // MARK: Bad signal
@@ -408,7 +513,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
 // MARK: - Controller (UI state)
 
 /// Settings of the permanent effects for the UI and the menu. Switched off at every start (only
-/// strength and frequency are stored). One per app: the menu commands and the window share it.
+/// strength, frequency and "schwankend" are stored). One per app: the menu commands and the window share it.
 @MainActor
 final class LiveEffectsController: ObservableObject {
     static let shared = LiveEffectsController()
@@ -421,6 +526,7 @@ final class LiveEffectsController: ObservableObject {
             for (kind, s) in settings {
                 UserDefaults.standard.set(s.strength, forKey: Self.key(kind, "strength"))
                 UserDefaults.standard.set(s.frequency, forKey: Self.key(kind, "frequency"))
+                if kind == .lowResolution { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
             }
         }
     }
@@ -438,7 +544,8 @@ final class LiveEffectsController: ObservableObject {
             func value(_ name: String) -> Double {
                 min(max(d.object(forKey: Self.key(kind, name)) as? Double ?? 0.5, 0), 1)
             }
-            s[kind] = LiveEffectSetting(enabled: false, strength: value("strength"), frequency: value("frequency"))
+            s[kind] = LiveEffectSetting(enabled: false, strength: value("strength"), frequency: value("frequency"),
+                                        fluctuating: d.bool(forKey: Self.key(kind, "fluctuating")))
         }
         settings = s
         processor.settings = s
@@ -493,6 +600,8 @@ struct EffectsSection: View {
             EffectRow(kind: kind)
         }
         DisclosureGroup(isExpanded: $connectionExpanded) {
+            EffectRow(kind: .lowResolution)
+            Divider()
             Text("Ausbrüche: Hänger auf dem aktuellen Bild, dann Artefakte, dann sauber zurück. Zufällig wiederkehrend, wenn eingeschaltet – oder einmal mit „Jetzt auslösen“.")
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(LiveEffectKind.connectionBursts) { kind in
@@ -519,7 +628,8 @@ struct EffectsSection: View {
     }
 }
 
-/// On/off with shortcut; when on: description, strength, frequency.
+/// On/off with shortcut; when on: description, strength, frequency (and for "Schlechte Auflösung"
+/// the option "schwankend").
 private struct EffectRow: View {
     let kind: LiveEffectKind
     @ObservedObject var effects = LiveEffectsController.shared
@@ -537,8 +647,18 @@ private struct EffectRow: View {
         if setting.wrappedValue.enabled {
             Text(kind.summary).font(.caption).foregroundStyle(.secondary)
             EffectSlider(title: "Stärke", value: setting.strength)
-            EffectSlider(title: "Häufigkeit", value: setting.frequency)
-                .help(kind.frequencyHelp)
+                .help(kind == .lowResolution ? "Wie weit die Auflösung heruntergeregelt ist: von etwa 720p (0 %) bis etwa 144p (100 %)." : "")
+            if kind == .lowResolution {
+                Toggle("Schwankend", isOn: setting.fluctuating)
+                    .help("Die Auflösung wechselt in Stufen, wie bei einer adaptiven Bitrate: plötzlich schlechter, langsam wieder besser.")
+                if setting.wrappedValue.fluctuating {
+                    EffectSlider(title: "Häufigkeit", value: setting.frequency)
+                        .help(kind.frequencyHelp)
+                }
+            } else {
+                EffectSlider(title: "Häufigkeit", value: setting.frequency)
+                    .help(kind.frequencyHelp)
+            }
         }
     }
 }
@@ -595,7 +715,7 @@ private struct EffectSlider: View {
     }
 }
 
-/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘4, ⌃⌥⌘1 … ⌃⌥⌘6 (jetzt auslösen) and ⌥⌘0
+/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘5, ⌃⌥⌘1 … ⌃⌥⌘6 (jetzt auslösen) and ⌥⌘0
 /// (work wherever the sidebar is scrolled).
 struct EffectsMenuItems: View {
     @ObservedObject var effects = LiveEffectsController.shared
