@@ -1572,9 +1572,8 @@ extension AppModel {
         append("Übergang testen: \(freezeTransition.kind.label)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self, self.freezeTesting, self.freezeTestToken == token else { return }
-            self.goLive()
             // Keep the button disabled until the transition has played.
-            let rest = self.freezeTransition.kind == .cut ? 0 : self.freezeTransition.duration
+            let rest = self.goLive()
             DispatchQueue.main.asyncAfter(deadline: .now() + rest) { [weak self] in
                 guard let self, self.freezeTestToken == token else { return }
                 self.freezeTesting = false
@@ -1599,15 +1598,27 @@ extension AppModel {
         }
     }
 
-    /// Back to the live picture (with the chosen transition).
-    func goLive() {
-        guard freezeActive else { return }
+    /// Back to the live picture (with the chosen transition). Returns how long the transition takes.
+    /// "Netz erholt sich": while "Verbindung bricht ein" runs, the recovery takes over from its
+    /// height and switches it off; else the connection first breaks down on the freeze (preroll).
+    @discardableResult
+    func goLive() -> Double {
+        guard freezeActive else { return 0 }
         let testing = freezeTesting
-        stage.showLive(transition: freezeTransition)
+        var transition = freezeTransition
+        if transition.kind == .recovery {
+            if let h = LiveEffectsController.shared.handOverBreakdown(duration: transition.duration) {
+                transition.fromHeight = h
+            } else {
+                transition.preroll = FreezeTransition.recoveryPreroll
+            }
+        }
+        stage.showLive(transition: transition)
         freezeActive = false
         activeFreezeID = nil
         activeFreezeIsLoop = false
         if !testing { append("Zurück zu Live") }
+        return transition.kind == .cut ? 0 : transition.duration + transition.preroll
     }
 
     /// A freeze or a gallery send takes over from a running transition test.
