@@ -10,7 +10,10 @@ import SwiftUI
 /// clean), for every source and also during a freeze. Built from Core Image filters only.
 enum LiveEffectKind: String, CaseIterable, Identifiable {
     // Raw values are part of the settings keys; keep them.
-    case badSignal, glitch, vhs, freezeFake
+    /// Continuous "Verbindung bricht ein": breaks down, stays blurry until switched off, then
+    /// recovers in rungs (replaces the old "Schlechter Empfang" since 1.7.4, also on ⌥⌘1).
+    case connPermanent
+    case glitch, vhs, freezeFake
     /// Continuous: the call sends at a reduced resolution (group "Schlechte Verbindung").
     case lowResolution
     /// Bursts built from the "Schlechte Verbindung" transitions (hang, artefacts, back to live).
@@ -23,7 +26,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
 
     var group: Group {
         switch self {
-        case .badSignal, .glitch, .vhs, .freezeFake: .classic
+        case .connPermanent, .glitch, .vhs, .freezeFake: .classic
         default: .connection
         }
     }
@@ -47,7 +50,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .badSignal: "Schlechter Empfang"
+        case .connPermanent: "Verbindung bricht ein"
         case .glitch: "Glitch"
         case .vhs: "VHS / Rauschen"
         case .freezeFake: "Einfrieren-Fake"
@@ -59,7 +62,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
-        case .badSignal: "wifi.exclamationmark"
+        case .connPermanent: "wifi.exclamationmark"
         case .glitch: "bolt.horizontal"
         case .vhs: "tv"
         case .freezeFake: "pause.rectangle"
@@ -76,7 +79,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .badSignal: "Ab und zu stockt das Bild, springt und zerfällt kurz in grobe Blöcke – wie eine wackelige Verbindung."
+        case .connPermanent: "Die Verbindung bricht ein (Drops, langer Hänger, Stufen herunter) und bleibt dann unscharf und leicht lebendig (Qualität schwankt, ab und zu ein kurzer Hänger), bis du ausschaltest – dann erholt sie sich in Stufen. Anders als „Schlechte Auflösung“ (⌥⌘5), die ruhig heruntergeregelt einsetzt, wirkt das wie ein Netz, das wegbricht."
         case .glitch: "Ab und zu kurze digitale Störungen: versetzte Zeilen, verschobene Farbkanäle, Körnung."
         case .vhs: "Dauernd wie ein altes Videoband: blasse, verschmierte Farben, Rauschen, Zeilen; ab und zu Spurlage-Störungen."
         case .freezeFake: "Das Bild bleibt ab und zu kurz hängen, als wäre die Verbindung weg, und läuft dann weiter."
@@ -84,7 +87,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .connFrameDrops: "Das Bild hängt kurz, dann läuft es stockend weiter (fehlende und doppelte Bilder), bis es sich fängt."
         case .connRowRebuild: "Das Bild hängt, dann baut sich das aktuelle ruckweise von oben nach unten neu auf."
         case .connBlockRebuild: "Das Bild hängt, dann kommt das aktuelle Bild Slice für Slice zurück (Makroblock-Zeilen, einzelne verspätet), erst komprimiert, dann scharf."
-        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders."
+        case .connBreakdown: "Ein ganzer Einbruch: einige kurze Framedrops, ein längerer Hänger, dann wird das Bild in Stufen kleiner und artefaktreicher, bleibt eine Weile schlecht und erholt sich in Stufen. Jedes Mal anders. Dauerhaft: der Dauereffekt „Verbindung bricht ein“ (⌥⌘1)."
         case .connBlurSharpen: "Das Bild hängt, dann kommt es grob und matschig zurück und wird in wenigen Stufen wieder scharf."
         case .connDatamosh: "Das Bild hängt, dann verschmiert die Bewegung die Pixel des hängenden Bilds, bis ein sauberes Bild alles ersetzt."
         case .connFrozenRegions: "Das Bild hängt, dann läuft es weiter – nur einige Rechtecke bleiben noch stehen und lösen sich nacheinander."
@@ -94,7 +97,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
     /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘5 (⌥⌘0: all off). The bursts have none (they have a trigger).
     var shortcutKey: Character? {
         switch self {
-        case .badSignal: "1"
+        case .connPermanent: "1"
         case .glitch: "2"
         case .vhs: "3"
         case .freezeFake: "4"
@@ -117,6 +120,7 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         switch self {
         case .vhs: "Wie oft zusätzlich Spurlage-Störungen durchs Bild laufen (selten: etwa alle 25 s, oft: alle 1–2 s)."
         case .lowResolution: "Wie oft die Auflösung wechselt (selten: etwa alle 25 s, oft: alle 1–2 s)."
+        case .connPermanent: "Wie unruhig das schlechte Bild ist: kleine Qualitätsschwankungen und kurze Hänger (selten: ruhig, etwa alle 10 s ein Hänger; oft: unruhig, etwa alle 2 s). Die Auflösung bleibt."
         default: "Wie oft der Effekt auftritt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         }
     }
@@ -167,7 +171,6 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var held: CGImage?
     /// Last sent picture (for the stutter of "bad signal").
     private var previous: (time: Double, image: CGImage)?
-    private var stutterHold: (step: UInt64, image: CGImage)?
     /// "Schlechte Auflösung": current rung of the resolution ladder, next change (fluctuating),
     /// last sent picture for the reduced frame rate.
     private var lowResRung: Int?
@@ -182,6 +185,24 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var lowResLastHeight = CallCodec.full
     private var lowResNextDrop = 0.0, lowResDropUntil = 0.0
     private var lowResNextPump = 0.0, lowResPumpUntil = 0.0
+    /// "Verbindung bricht ein" dauerhaft: the breakdown (intro), then stretches of an unstable
+    /// connection one after the other, after switching off the recovery.
+    private struct Permanent {
+        enum Phase { case intro, unstable, recovery }
+        var phase: Phase
+        var seed: UInt64
+        /// Number of the current unstable stretch (each drawn from `seed` and it).
+        var index: Int
+        var stream: CallStream
+        var start: Double
+        /// Unstable: the height gliding towards the strength (lines), and when it was updated.
+        var glide: Double?
+        var glideAt = 0.0
+        func height(at now: Double) -> Double { glide ?? stream.script.step(at: max(now - start, 0)).height }
+    }
+    private var permanent: Permanent?
+    /// Seed of a permanent breakdown (random; fixed in tests and renders).
+    var seedSource: () -> UInt64 = { UInt64.random(in: .min ... .max) }
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
@@ -197,6 +218,44 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         lock.withLock { states[kind]?.event.map { ($0.start, $0.duration) } }
     }
 
+    /// "Verbindung bricht ein" (Dauereffekt) runs (also while it recovers after switching off).
+    var permanentBreakdownRunning: Bool { lock.withLock { permanent != nil } }
+
+    /// The permanent breakdown or a burst of "Verbindung bricht ein" runs.
+    var breakdownRunning: Bool { lock.withLock { permanent != nil || states[.connBreakdown]?.event != nil } }
+
+    /// "Netz erholt sich" takes over: ends the permanent breakdown and a running burst at once
+    /// (no recovery of their own) and returns the height they were at (nil: none ran; switch
+    /// the settings off first, else the next frame starts them again).
+    func handOverBreakdown(now: Double = ProcessInfo.processInfo.systemUptime) -> Double? {
+        lock.withLock {
+            var h: Double?
+            if let p = permanent {
+                h = p.height(at: now)
+            } else if let e = states[.connBreakdown]?.event {
+                h = streams[.connBreakdown]?.script.step(at: now - e.start).height ?? CallCodec.full
+            }
+            permanent = nil
+            // Switched on (random bursts): the next one comes after a normal pause, not at once.
+            let f = _settings[.connBreakdown]?.frequency ?? 0.5
+            states[.connBreakdown] = State(nextAt: now + Self.meanInterval(f) * Double.random(in: 0.4 ... 1.6), event: nil)
+            streams[.connBreakdown] = nil
+            renderers[.connBreakdown] = nil
+            pending[.connBreakdown] = nil
+            return h
+        }
+    }
+
+    /// Phase and height of the permanent breakdown at `now`; for tests and renders.
+    func permanentBreakdownState(now: Double) -> (phase: String, height: Double, hang: Bool)? {
+        lock.withLock {
+            permanent.map { p in
+                let t = max(now - p.start, 0)
+                return ("\(p.phase)", p.height(at: now), p.stream.script.hang(at: t) != nil)
+            }
+        }
+    }
+
     /// Height of the current rung of "Schlechte Auflösung" when fluctuating (else nil); for tests.
     var lowResRungHeight: Double? { lock.withLock { lowResRung.map { Self.lowResLadder[$0] } } }
 
@@ -206,6 +265,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     func trigger(_ kind: LiveEffectKind) -> Double {
         lock.withLock {
             guard LiveEffectKind.connectionBursts.contains(kind) else { return 0 }
+            if kind == .connBreakdown, permanent != nil { return 0 }
             if let e = states[kind]?.event { return e.duration }
             let strength = _settings[kind]?.strength ?? 0.5
             let seed = UInt64.random(in: .min ... .max)
@@ -223,11 +283,11 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             pending = [:]
             renderers = [:]
             streams = [:]
+            permanent = nil
             lowResWasOn = false
             lowResRamp = nil
             lowResLastHeight = CallCodec.full
             held = nil
-            stutterHold = nil
             lowResRung = nil
             lowResHold = nil
         }
@@ -261,11 +321,10 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     static func burstDuration(_ kind: LiveEffectKind, strength s: Double, random u: Double) -> Double {
         let k = 0.6 + 0.8 * u
         switch kind {
-        case .badSignal: return (0.8 + 2.4 * s) * k
         case .glitch: return (0.15 + 0.7 * s) * k
         case .vhs: return (0.5 + 1.5 * s) * k
         case .freezeFake: return (0.5 + 3.5 * s) * k
-        case .lowResolution: return 0
+        case .lowResolution, .connPermanent: return 0
         default: return min(max((0.6 + 1.9 * min(max(s, 0), 1)) * (0.85 + 0.3 * u), 0.6), 2.5)
         }
     }
@@ -275,10 +334,18 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         lock.lock()
         defer { lock.unlock() }
         let settings = _settings
+        updatePermanent(settings[.connPermanent] ?? LiveEffectSetting(), now: now)
         // Burst scheduling.
         var active: [LiveEffectKind: (Event, LiveEffectSetting)] = [:]
-        for kind in LiveEffectKind.allCases where kind != .lowResolution {
+        for kind in LiveEffectKind.allCases where kind != .lowResolution && kind != .connPermanent {
             let s = settings[kind] ?? LiveEffectSetting()
+            if kind == .connBreakdown, permanent != nil {
+                // While the permanent breakdown runs (also while it recovers), no bursts of it.
+                states[kind] = nil
+                pending[kind] = nil
+                streams[kind] = nil
+                continue
+            }
             var state = states[kind]
             if let e = state?.event, now - e.start >= e.duration {
                 state?.event = nil
@@ -352,8 +419,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             lowResNextDrop = 0
             lowResNextPump = 0
         }
-        guard vhsOn || lowRes != nil || lowResRamp != nil || !active.isEmpty else {
-            stutterHold = nil
+        guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || !active.isEmpty else {
             remember(image, now: now, owned: false)
             return image
         }
@@ -386,6 +452,9 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             let stream = streams[.connBreakdown] ?? CallStream(script: Self.breakdownScript(seed: e.seed, strength: e.strength))
             streams[.connBreakdown] = stream
             img = stream.frame(img, rect, t: max(now - e.start, 0))
+        }
+        if let p = permanent {
+            img = p.stream.frame(img, rect, t: max(now - p.start, 0), height: p.phase == .unstable ? p.glide : nil)
         }
         for kind in LiveEffectKind.connectionBursts {
             guard let (e, _) = active[kind], let transition = kind.transition else { continue }
@@ -432,11 +501,6 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             }
             img = Self.vhs(img, rect, strength: s.strength, burst: burst, time: now, seed: seed)
         }
-        if let (e, s) = active[.badSignal] {
-            img = badSignal(img, rect, event: e, strength: s.strength, now: now)
-        } else {
-            stutterHold = nil
-        }
         if let (e, s) = active[.glitch] {
             let q = min(max((now - e.start) / e.duration, 0), 1)
             let step = UInt64((now - e.start) * 15)
@@ -450,6 +514,66 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         remember(out, now: now, owned: true)
         if let lowResSlot { lowResHold = (lowResSlot, out) } else { lowResHold = nil }
         return out
+    }
+
+    // MARK: Permanent breakdown
+
+    /// Continuous height the strength stands for: about 360 lines (0 %) … 144 lines (100 %);
+    /// the breakdown lands on the nearest rung (`breakdownTarget`), then the height glides here.
+    static func breakdownHeight(strength s: Double) -> Double { 360 * pow(0.4, min(max(s, 0), 1)) }
+
+    /// Starts, continues and ends the Dauereffekt "Verbindung bricht ein". Switched on: the
+    /// breakdown as in a burst (down to the rung of the strength), then it stays there, slightly
+    /// alive (stretches of `CallScript.blurry`), the height following the strength slider within
+    /// about 0.5–1 s. Switched off: recovery in rungs from where it is. Switched on again while it
+    /// recovers: blurry again from there (no second breakdown from full).
+    private func updatePermanent(_ s: LiveEffectSetting, now: Double) {
+        if s.enabled {
+            if permanent == nil || permanent?.phase == .recovery {
+                // Coming from a running burst or a recovery: carry on from its height.
+                let h = permanent?.height(at: now)
+                    ?? states[.connBreakdown]?.event.flatMap { e in streams[.connBreakdown].map { $0.script.step(at: now - e.start).height } }
+                    ?? CallCodec.full
+                let seed = seedSource()
+                if h >= CallCodec.full {
+                    let script = CallScript.breakdown(seed: seed, strength: s.strength, to: Self.breakdownTarget(strength: s.strength), episode: false)
+                    permanent = Permanent(phase: .intro, seed: seed, index: 0, stream: CallStream(script: script), start: now)
+                } else {
+                    let script = CallScript.blurry(seed: seed, index: 0, strength: s.strength, frequency: s.frequency)
+                    permanent = Permanent(phase: .unstable, seed: seed, index: 0, stream: CallStream(script: script), start: now,
+                                          glide: min(h, 1080), glideAt: now)
+                }
+            }
+        } else if let p = permanent, p.phase != .recovery {
+            let h = p.height(at: now)
+            if h < CallCodec.full {
+                let script = CallScript.recovery(seed: p.seed ^ 0x0FF0_0000_0000_0001, strength: s.strength, from: h, hang: 0, rebuild: 0)
+                permanent = Permanent(phase: .recovery, seed: p.seed, index: p.index, stream: CallStream(script: script), start: now)
+            } else {
+                permanent = nil
+            }
+        }
+        // Next stretch (frequency as set now), or done after the recovery.
+        if let p = permanent, now - p.start >= p.stream.duration {
+            if p.phase == .recovery {
+                permanent = nil
+            } else {
+                let index = p.phase == .intro ? 0 : p.index + 1
+                let script = CallScript.blurry(seed: p.seed, index: index, strength: s.strength, frequency: s.frequency)
+                let glide = p.glide ?? min(p.stream.script.endHeight, 1080)
+                permanent = Permanent(phase: .unstable, seed: p.seed, index: index, stream: CallStream(script: script),
+                                      start: max(p.start + p.stream.duration, now - CallScript.frame),
+                                      glide: glide, glideAt: p.phase == .intro ? now : p.glideAt)
+            }
+        }
+        // Strength live: the height glides (log scale, time constant 0.22 s: ~95 % in 0.65 s).
+        if var p = permanent, p.phase == .unstable, let g = p.glide {
+            let dt = min(max(now - p.glideAt, 0), 0.25)
+            let target = Self.breakdownHeight(strength: s.strength)
+            p.glide = exp(log(g) + (log(target) - log(g)) * (1 - exp(-dt / 0.22)))
+            p.glideAt = now
+            permanent = p
+        }
     }
 
     /// Keeps the last sent picture (a source frame that may point into a capture pool is only
@@ -505,34 +629,6 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         CallCodec.degrade(img, r, height: height, quality: quality ?? max(CallCodec.quality(height: height) - 0.02 * s, 0.05))
     }
 
-    // MARK: Bad signal
-
-    /// Burst of a bad connection: stutter (hang on an earlier picture, slip, tear), then blocks,
-    /// then clean again. `strength` scales how heavy the blocks get and how long it hangs.
-    private func badSignal(_ img: CIImage, _ r: CGRect, event e: Event, strength s: Double, now: Double) -> CIImage {
-        let q = min(max((now - e.start) / e.duration, 0), 1)
-        let step = UInt64((now - e.start) * 10)
-        var rng = SplitMix64(seed: e.seed ^ (step &* 0x9E37_79B9_7F4A_7C15))
-        // Stutter all along, blocks in the middle.
-        let blocks = FreezeTransitionRenderer.smoothstep(0.25, 0.45, q) * (1 - FreezeTransitionRenderer.smoothstep(0.8, 1, q))
-        var out = img
-        let roll = rng.unit()
-        if roll < 0.3 + 0.2 * s, let hold = stutterHold {
-            out = CIImage(cgImage: hold.image)
-        } else if roll < 0.45 + 0.2 * s {
-            out = FreezeTransitionRenderer.slip(out, r, dy: r.height * (0.02 + 0.1 * rng.unit()) * (rng.unit() < 0.5 ? 1 : -1))
-        } else if roll < 0.6 + 0.2 * s, let hold = stutterHold {
-            out = FreezeTransitionRenderer.tear(new: out, old: CIImage(cgImage: hold.image), r, at: r.height * (0.2 + 0.6 * rng.unit()))
-        }
-        if blocks > 0.01 {
-            let block = max(r.width / (70 - 40 * s), 4)
-            out = FreezeTransitionRenderer.macroblocks(out, r, amount: blocks * (0.3 + 0.7 * s), block: block, rng: &rng)
-        }
-        // Hold on to a picture of this step for later hangs (the last sent one).
-        if stutterHold?.step != step, let prev = previous, rng.unit() < 0.6 { stutterHold = (step, prev.image) }
-        return out.cropped(to: r)
-    }
-
     // MARK: VHS
 
     /// Old video tape: pale, chroma smeared sideways (luminance stays sharp), slight RGB split,
@@ -581,6 +677,37 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     }
 }
 
+// MARK: - Blurry connection (Dauereffekt "Verbindung bricht ein")
+
+extension CallScript {
+    /// One stretch of a connection that stays down (the height comes from the caller and glides
+    /// with the strength): only small signs of life – the quality flickers and pumps now and then,
+    /// rarely a short hang of 2–4 frames. No further breakdowns, no partial recoveries.
+    /// `frequency` 0 … 1: how restless (events every ~2.5–7 s … ~0.5–1.5 s, hangs more likely).
+    /// Drawn from `seed` and `index`: every stretch different.
+    static func blurry(seed: UInt64, index: Int, strength s: Double, frequency f: Double) -> CallScript {
+        var rng = SplitMix64(seed: seed ^ 0x0D5A_B1E0_0000_0001 ^ (UInt64(index + 1) &* 0x9E37_79B9_7F4A_7C15))
+        var c = CallScript(seed: seed ^ UInt64(index + 1) &* 0xBF58_476D_1CE4_E5B9)
+        let s = min(max(s, 0), 1), f = min(max(f, 0), 1)
+        let k = tempo(&rng), fr = frame
+        // Reference step: the caller's height replaces it, only its quality offset counts.
+        c.steps.append(Step(at: 0, height: 240, quality: CallCodec.quality(height: 240) - 0.02 * s))
+        let length = (6 + 4 * rng.unit()) * k
+        let spacing = 4.5 * pow(1.0 / 4.5, f)
+        var u = (0.3 + 0.7 * rng.unit()) * spacing
+        while u < length - 0.2 {
+            if rng.unit() < 0.2 + 0.25 * f {
+                c.hangs.append(u ... u + Double(2 + Int(rng.unit() * 3)) * fr)
+            } else {
+                c.pumps.append(u ... u + Double(4 + Int(rng.unit() * 6)) * fr)
+            }
+            u += (0.55 + 0.9 * rng.unit()) * spacing
+        }
+        c.duration = length
+        return c
+    }
+}
+
 // MARK: - Controller (UI state)
 
 /// Settings of the permanent effects for the UI and the menu. Switched off at every start (only
@@ -599,11 +726,17 @@ final class LiveEffectsController: ObservableObject {
                 UserDefaults.standard.set(s.frequency, forKey: Self.key(kind, "frequency"))
                 if kind == .lowResolution { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
             }
+            // Permanent breakdown switched off: it still shows while the picture recovers.
+            if !handingOver, oldValue[.connPermanent]?.enabled == true, settings[.connPermanent]?.enabled != true {
+                watchRecovery(.connPermanent)
+            }
         }
     }
 
     /// Bursts started with "Jetzt auslösen" that are running now (for the notice in the preview).
     @Published private(set) var firing: Set<LiveEffectKind> = []
+    /// "Netz erholt sich" switches the breakdown off itself (no recovery of the effect).
+    private var handingOver = false
     private var firingToken: [LiveEffectKind: Int] = [:]
 
     private static func key(_ kind: LiveEffectKind, _ name: String) -> String { "liveEffect.\(kind.rawValue).\(name)" }
@@ -647,6 +780,48 @@ final class LiveEffectsController: ObservableObject {
             guard let self, self.firingToken[kind] == token else { return }
             self.firing.remove(kind)
         }
+    }
+
+    /// Keeps `kind` in `firing` while the processor still recovers from the permanent breakdown.
+    private func watchRecovery(_ kind: LiveEffectKind) {
+        firing.insert(kind)
+        let token = (firingToken[kind] ?? 0) + 1
+        firingToken[kind] = token
+        Task { @MainActor [weak self] in
+            // The processor sees the change with the next frame; a recovery takes a few seconds.
+            for _ in 0 ..< 240 {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.firingToken[kind] == token else { return }
+                if !self.processor.permanentBreakdownRunning || self.settings[kind]?.enabled == true { break }
+            }
+            guard let self, self.firingToken[kind] == token else { return }
+            self.firing.remove(kind)
+        }
+    }
+
+    /// Freeze → Live with "Netz erholt sich" while "Verbindung bricht ein" runs (the Dauereffekt,
+    /// switched on or still recovering, or a burst): switches both off without their own
+    /// recovery – the transition recovers from their height instead and lasts `duration` (it
+    /// stays in the notice that long). Returns the height (lines), nil when nothing ran.
+    func handOverBreakdown(duration: Double) -> Double? {
+        guard settings[.connPermanent]?.enabled == true || processor.breakdownRunning else { return nil }
+        // The Dauereffekt goes off; a burst ends (random bursts, if switched on, stay on).
+        handingOver = true
+        settings[.connPermanent, default: LiveEffectSetting()].enabled = false
+        handingOver = false
+        let h = processor.handOverBreakdown() ?? CallCodec.full
+        for kind in [LiveEffectKind.connPermanent, .connBreakdown] {
+            firing.remove(kind)
+            firingToken[kind] = (firingToken[kind] ?? 0) + 1
+        }
+        firing.insert(.connPermanent)
+        let token = firingToken[.connPermanent] ?? 0
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(duration + 0.1))
+            guard let self, self.firingToken[.connPermanent] == token else { return }
+            self.firing.remove(.connPermanent)
+        }
+        return h
     }
 
     /// Everything off, running bursts end at once.

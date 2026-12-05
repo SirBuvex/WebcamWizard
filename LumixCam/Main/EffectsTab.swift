@@ -90,7 +90,8 @@ private struct EffectSettingRow: View {
         if setting.wrappedValue.enabled {
             EffectPercentSlider(title: "Stärke", value: setting.strength)
                 .help(kind == .lowResolution ? "Wie weit die Auflösung heruntergeregelt ist: von etwa 720p (0 %) bis etwa 144p (100 %)."
-                                             : "Wie stark der Effekt ist.")
+                      : kind == .connPermanent ? "Wie unscharf das Bild bleibt: etwa 360p (0 %) bis 144p (100 %). Während der Effekt läuft, folgt das Bild dem Regler gleitend in etwa einer halben Sekunde."
+                      : "Wie stark der Effekt ist.")
             if kind == .lowResolution {
                 Toggle("Schwankend", isOn: setting.fluctuating)
                     .help("Die Auflösung wechselt in Stufen, wie bei einer adaptiven Bitrate: plötzlich schlechter, langsam wieder besser.")
@@ -117,7 +118,9 @@ private struct BurstSettingRow: View {
         let setting = effects.binding(kind)
         DisclosureGroup(isExpanded: $expanded) {
             EffectPercentSlider(title: "Stärke", value: setting.strength)
-                .help("Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
+                .help(kind == .connBreakdown
+                    ? "Wie tief die Auflösung fällt (etwa 360p bei 0 % bis 144p bei 100 %), wie lang der Hänger ist und wie lange es schlecht bleibt."
+                    : "Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
             EffectPercentSlider(title: "Häufigkeit", value: setting.frequency)
                 .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
         } label: {
