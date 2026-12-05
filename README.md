@@ -30,14 +30,27 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
   friert das Bild der virtuellen Kamera ein, z. B. für eine Pause, in der man trotzdem im Bild zu sitzen scheint.
   - **Standbild** oder **Kurze Schleife**: Die letzten 1–10 s (einstellbar) laufen vorwärts und dann rückwärts
     (Ping-Pong), dadurch gibt es keinen Sprung.
+  - **Wendepunkte der Schleife** (ab 1.6.7): „Hin und zurück“ oder „Nur vorwärts“ (am Ende halten, dann von vorn;
+    der Sprung zum Anfang wird 0,3 s überblendet, damit er nicht wie ein harter Schnitt wirkt). **Halten** 0–2 s an
+    jedem Wendepunkt, **Abbremsen** 0–100 % (0 = wie bisher; sonst weiche Geschwindigkeitsrampe bis 0,9 s, höchstens
+    45 % der Schleife, Zwischenbilder werden überblendet). Gilt auch für Schleifen aus der Galerie.
   - Gespeichert wird immer das **unbeschnittene Quellbild** vor LUT, Bildreglern, Zuschnitt und Passe-partout, in der
     Live-Auflösung der Quelle (Lumix: die gewählte Live-View-Größe, für die beste Qualität die größte wählen;
     Webcam: die gewählte Auflösung, Schleifen höchstens 1280 Pixel lang). Seitenverhältnis, Passe-partout mit
     Übergängen, Spiegeln, LUT und Bildregler wirken live auch auf einen Freeze und lassen sich währenddessen ändern.
   - Während Freeze: türkiser Rahmen und Hinweis „FREEZE – … wird gesendet“ in der Vorschau, oben rechts klein das
     echte Live-Bild („Live (nicht gesendet)“). Klicks in die Vorschau setzen dann keinen Fokus.
-  - **Übergänge:** Ein gerade aufgenommener Freeze wechselt sofort ohne Übergang. Beim Senden eines gespeicherten
-    Freeze und beim Zurück zu Live gilt der gewählte Übergang: Sofort, Überblenden oder Über Schwarz, Dauer 0,1–3 s.
+  - **Übergänge:** Ein gerade aufgenommener Freeze wechselt sofort ohne Übergang. „Übergang zurück zu Live“ und
+    „Übergang in Galerie-Freeze“ (ab 1.6.7, gilt für die ganze Galerie) sind getrennt einstellbar, je mit Dauer
+    0,1–3 s; beim ersten Start wird der bisherige gemeinsame Wert für beide übernommen. Auswahl u. a. Überblenden,
+    Über Schwarz, Wischen, Zoom-Durchflug, Wirbel, Pixel, Glitch, Lichtblitz, Kacheln, VHS-Rücklauf und
+    **Schlechter Empfang** (Bild stockt und springt, zerfällt in Makroblöcke, dann sauber das neue Bild).
+- **Effekte** (ab 1.6.7, eigener Bereich in der Seitenleiste und Menü „Effekte“): Dauereffekte auf dem gesendeten
+  Bild – **Schlechter Empfang** (⌥⌘1), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Einfrieren-Fake** (⌥⌘4, das
+  Bild hängt zufällig kurz); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
+  1–2 s). Sie wirken vor dem Passe-partout (die Balken bleiben sauber), für jede Quelle und auch während eines
+  Freeze. Beim Start der App sind alle aus (nur Stärke/Häufigkeit werden gespeichert). Solange einer an ist, zeigt die
+  Vorschau oben links einen pinken Hinweis „EFFEKT AKTIV: …“.
   - **Galerie:** Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Löschen … (in den Papierkorb).
     Ablage: `~/Library/Application Support/com.lumixcam.LumixCam/Freezes/<ID>/` mit `info.json`, `thumb.jpg` und
