@@ -684,7 +684,7 @@ struct EffectsSection: View {
                 Label("Schlechte Verbindung", systemImage: "antenna.radiowaves.left.and.right.slash")
                 Spacer()
                 if on > 0 {
-                    Text("\(on) aktiv").font(.caption.weight(.semibold)).foregroundStyle(Color(red: 1, green: 0.2, blue: 0.55))
+                    Text("\(on) aktiv").font(.caption.weight(.semibold)).foregroundStyle(LiveTint.effect)
                 }
             }
         }
@@ -826,7 +826,7 @@ struct EffectsBanner: View {
             PreviewBanner(text: "EFFEKT AKTIV: " + active.map(\.label).joined(separator: ", "),
                           short: active.count == 1 ? "EFFEKT: \(active[0].label)" : "\(active.count) EFFEKTE AKTIV",
                           systemImage: "wand.and.stars", font: .headline,
-                          background: Color(red: 1, green: 0.2, blue: 0.55), foreground: .white)
+                          background: LiveTint.effect, foreground: .white)
                 .help("Diese Effekte gehen gerade mit in den Stream. Ausschalten im Bereich „Effekte“ oder mit ⌥⌘0.")
         }
     }

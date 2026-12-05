@@ -102,7 +102,7 @@ struct PreviewView: View {
     private var aligned: AlignmentFrame? { model.freezeActive && aid.active ? preview.alignment : nil }
 
     var body: some View {
-        PreviewLayout(frozen: model.freezeActive, frameColor: aligned != nil ? .orange : .cyan, status: statusText) {
+        PreviewLayout(frozen: model.freezeActive, frameColor: aligned != nil ? LiveTint.alignment : LiveTint.freeze, status: statusText) {
             if let aligned {
                 // Same geometry as the output (format, crop, bars, mirroring) – only for the eye.
                 OutputFramePreview(frame: aligned.frame, mirror: model.mirror)

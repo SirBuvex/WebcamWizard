@@ -10,7 +10,7 @@ enum AlignmentMode: String, CaseIterable, Identifiable, Sendable {
     case overlay
     /// |live − freeze|: black where both match.
     case difference
-    /// Edges of the freeze in cyan over the (dimmed) live picture.
+    /// Edges of the freeze in cyan (`LiveTint.alignment`) over the (dimmed) live picture.
     case edges
 
     var id: String { rawValue }

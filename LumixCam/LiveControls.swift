@@ -5,11 +5,15 @@ import SwiftUI
 
 // MARK: - Colors
 
-/// Colors of what goes out: live (green), freeze (cyan), effects (pink, as the effects banner).
+/// Status colors, defined only here: live (green), freeze (orange), effects (pink, as the effects
+/// banner). The alignment aid (preview only, the stream still shows the freeze) uses cyan, so it
+/// stays clearly apart from the orange freeze; its contour lines are cyan as well.
 enum LiveTint {
     static let live = Color.green
-    static let freeze = Color.cyan
+    static let freeze = Color.orange
     static let effect = Color(red: 1, green: 0.2, blue: 0.55)
+    /// Alignment aid: frame, "AUSRICHTEN" banner (see `AlignmentRenderer` for the contour lines).
+    static let alignment = Color.cyan
 }
 
 /// Size variant of the live controls.
@@ -89,7 +93,7 @@ struct SendStatus: Equatable {
     }
 }
 
-/// Status capsule for a given status (no environment needed): green LIVE / cyan FREEZE, plus a
+/// Status capsule for a given status (no environment needed): green LIVE / orange FREEZE, plus a
 /// pink "n Effekte" part.
 struct SendStatusBadge: View {
     let status: SendStatus

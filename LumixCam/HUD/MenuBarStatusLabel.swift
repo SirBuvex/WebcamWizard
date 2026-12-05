@@ -28,7 +28,7 @@ enum MenuBarSymbolState: Equatable {
 }
 
 /// Label of the `MenuBarExtra`. Live: template symbol (black/white like every menu bar item);
-/// freeze: cyan; effect: pink; both: cyan with a pink dot. Menu bar labels are drawn as template,
+/// freeze: orange; effect: pink; both: orange with a pink dot (colors from `LiveTint`). Menu bar labels are drawn as template,
 /// so the coloured states use a non-template `NSImage`.
 struct MenuBarStatusLabel: View {
     @EnvironmentObject var model: AppModel

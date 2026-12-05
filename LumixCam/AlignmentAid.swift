@@ -125,7 +125,7 @@ struct AlignmentBanner: View {
         PreviewBanner(text: "AUSRICHTEN – Stream zeigt weiter den Freeze",
                       short: "AUSRICHTEN – Stream: Freeze",
                       systemImage: "square.on.square.dashed",
-                      background: .orange, foreground: .black)
+                      background: LiveTint.alignment, foreground: .black)
             .help("Die Vorschau zeigt das Live-Bild mit dem Freeze darüber, damit du dich ausrichten kannst. Gesendet wird weiter der Freeze – erst „Zurück zu Live“ wechselt den Stream. Ausschalten mit ⌥⌘A.")
     }
 }
@@ -176,7 +176,7 @@ struct PreviewSentInset: View {
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 200)
                 .clipShape(RoundedRectangle(cornerRadius: 4))
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.cyan, lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(LiveTint.freeze, lineWidth: 2))
         }
         .padding(6)
         .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
