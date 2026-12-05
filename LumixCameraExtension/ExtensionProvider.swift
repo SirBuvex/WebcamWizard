@@ -14,11 +14,11 @@ private func nanoseconds(_ seconds: Double) -> UInt64 { UInt64(max(0, seconds) *
 
 /// Routes frames from the host app to the visible cameras.
 ///
-/// - The **input** device ("LUMIX GH7 Eingang") only has a sink stream; the host app feeds it.
+/// - The **input** device ("WebcamWizard Eingang") only has a sink stream; the host app feeds it.
 ///   It has no video output, so video apps do not list it.
-/// - One **output** camera per aspect ratio ("LUMIX GH7 16:9", "LUMIX GH7 4:3", …, see
-///   `LumixCamShared.presets`) plus the custom cameras "LUMIX GH7 Preset A (5:4)" and
-///   "LUMIX GH7 Preset B (2.35:1)", each offering exactly one native format.
+/// - One **output** camera per aspect ratio ("WebcamWizard 16:9", "WebcamWizard 4:3", …, see
+///   `LumixCamShared.presets`) plus the custom cameras "WebcamWizard Preset A (5:4)" and
+///   "WebcamWizard Preset B (2.35:1)", each offering exactly one native format.
 ///
 /// Published are: the preset chosen in the app (only when a preset is chosen), A and B always
 /// (with the ratio the host set, also when not chosen), and every camera an app still streams.
@@ -346,25 +346,8 @@ final class CameraHub {
                                   bytesPerRow: CVPixelBufferGetBytesPerRow(pb), space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         else { return pb }
-        ctx.setFillColor(CGColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 1))
-        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        // Narrow formats (1:1, 9:16, 4:5) get smaller text so the hint still fits.
-        let k = min(1, Double(w) / 1440)
-        drawCentered(ctx, "LUMIX GH7", size: 72 * k, width: w, y: Double(h) / 2 + 30 * k, gray: 0.9)
-        drawCentered(ctx, "LumixCam öffnen, USB-Modus „PC(Tether)“ wählen", size: 34 * k, width: w, y: Double(h) / 2 - 50 * k, gray: 0.6)
+        PlaceholderImage.draw(in: ctx, width: w, height: h)
         return pb
-    }
-
-    private func drawCentered(_ ctx: CGContext, _ text: String, size: CGFloat, width canvasWidth: Int, y: Double, gray: CGFloat) {
-        let font = CTFontCreateWithName("Helvetica Neue" as CFString, size, nil)
-        let attrs: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: gray, alpha: 1),
-        ]
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
-        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        ctx.textPosition = CGPoint(x: (Double(canvasWidth) - width) / 2, y: y)
-        CTLineDraw(line, ctx)
     }
 }
 

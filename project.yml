@@ -12,8 +12,8 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: XJ89A43N8A
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.3.1"
-    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "1.3.2"
+    CURRENT_PROJECT_VERSION: "9"
     ENABLE_HARDENED_RUNTIME: YES
 
 packages:
@@ -58,10 +58,10 @@ targets:
         # Visible name and bundle name "WebcamWizard.app"; bundle IDs, app group and the extension stay
         # unchanged (settings, freezes and the approved extension are kept).
         PRODUCT_NAME: WebcamWizard
-        # Only the app changes: the extension keeps 1.3.1 (8), so no new approval is needed.
+        # The extension (base values above) is 1.3.2 (9) since the WebcamWizard names and placeholder.
         # Raise the base values above when the extension changes (the app updates it by its build number).
-        MARKETING_VERSION: "1.6.3"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.6.4"
+        CURRENT_PROJECT_VERSION: "18"
         ASSETCATALOG_COMPILER_APPICON_NAME: WebcamWizard
 
   LumixCameraExtension:
@@ -71,7 +71,7 @@ targets:
     info:
       path: LumixCameraExtension/Info.plist
       properties:
-        CFBundleDisplayName: LUMIX GH7 Kamera
+        CFBundleDisplayName: WebcamWizard Kamera
         CFBundlePackageType: SYSX
         NSSystemExtensionUsageDescription: Stellt die Lumix-Kamera als Webcam für andere Apps bereit.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
