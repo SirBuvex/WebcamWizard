@@ -10,8 +10,7 @@ struct MainToolbar: ToolbarContent {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             FormatMenu()
-            PassepartoutToggle(style: .toolbar)
-            PassepartoutFormatMenu()
+            PassepartoutControlGroup()
             FreezeLiveButton(size: .compact, showsShortcut: false)
             EffectsToolbarMenu()
             ExposureToolbarButton()
@@ -56,8 +55,7 @@ struct MainToolbarRow: View {
             SendStatusPill()
             Spacer(minLength: 8)
             FormatMenu().fixedSize()
-            PassepartoutToggle(style: .toolbar)
-            PassepartoutFormatMenu()
+            PassepartoutControlGroup().fixedSize()
             FreezeLiveButton(size: .compact, showsShortcut: false)
             EffectsToolbarMenu().fixedSize()
             ExposureToolbarButton()
@@ -180,10 +178,13 @@ struct PassepartoutToggle: View {
             .toggleStyle(.button)
             .labelStyle(.iconOnly)
             .help(help)
+            .accessibilityLabel("Passe-partout")
+            .accessibilityValue(model.passepartout ? "an" : "aus")
         case .sidebar:
             Toggle("Passe-partout", isOn: $model.passepartout)
                 .toggleStyle(.switch)
                 .help(help)
+                .accessibilityValue(model.passepartout ? "an" : "aus")
         }
     }
 
@@ -194,14 +195,39 @@ struct PassepartoutToggle: View {
 
 /// Passe-partout format (live, with check mark), next / previous and "Eigenes Verhältnis
 /// bearbeiten …" (sidebar tab "Passe-partout"). Stays selectable while the passe-partout is off
-/// (the format is then ready for switching it on); its title is dimmed then. Fixed width, so a
-/// longer ratio never moves the switch beside it.
+/// (the format is then ready for switching it on); its title is dimmed then where the style
+/// allows it. Toolbar: second segment of `PassepartoutControlGroup`; sidebar: in
+/// `SidebarPassepartoutUnit`, right of the switch.
 struct PassepartoutFormatMenu: View {
+    enum Style {
+        /// Own bordered pop-up with a fixed width.
+        case standalone
+        /// Borderless, inside the sidebar's passe-partout unit (`SidebarPassepartoutUnit`).
+        case plain
+        /// Second segment of `PassepartoutControlGroup` (toolbar).
+        case segment
+    }
+
     @EnvironmentObject var model: AppModel
     @AppStorage(UIKeys.sidebarTab) private var sidebarTab: SidebarTab = .defaultTab
+    var style: Style = .standalone
     static let width: CGFloat = 92
 
     var body: some View {
+        switch style {
+        case .standalone:
+            menu
+                .frame(width: Self.width, alignment: .leading)
+        case .plain:
+            menu
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+        case .segment:
+            menu
+        }
+    }
+
+    private var menu: some View {
         Menu {
             Picker("Passe-partout-Format", selection: $model.passepartoutFormat) {
                 ForEach(AppModel.passepartoutFormatChoices, id: \.self) { key in
@@ -222,11 +248,57 @@ struct PassepartoutFormatMenu: View {
             Text(model.passepartoutLabel)
                 .lineLimit(1)
                 .foregroundStyle(model.passepartout ? .primary : .secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: style == .standalone ? .infinity : nil, alignment: .leading)
         }
-        .frame(width: Self.width, alignment: .leading)
-        .help("Passe-partout-Format (live, \(AppShortcut.formatNext.label) / \(AppShortcut.formatPrevious.label)): Fenster innerhalb der Balken. \(model.passepartout ? "" : "Wirkt, sobald das Passe-partout an ist.")")
+        .help(help)
+        .accessibilityLabel("Passe-partout-Format")
+        .accessibilityValue(model.passepartoutLabel)
     }
+
+    private var help: String {
+        "Passe-partout-Format \(model.passepartoutLabel) (live, \(AppShortcut.formatNext.label) / \(AppShortcut.formatPrevious.label)): Fenster innerhalb der Balken.\(model.passepartout ? "" : " Wirkt, sobald das Passe-partout an ist.")"
+    }
+}
+
+/// Toolbar: passe-partout on/off (icon, highlighted while on) and its format menu as two buttons
+/// in one capsule with a divider, like "Teilen" and "Tags" in the Finder. Under Liquid Glass
+/// (macOS 26) the control group is one glass capsule of its own; on macOS 14/15 it is drawn as
+/// joined segments.
+struct PassepartoutControlGroup: View {
+    var body: some View {
+        ControlGroup {
+            PassepartoutToggle(style: .toolbar)
+            PassepartoutFormatMenu(style: .segment)
+        } label: {
+            Label("Passe-partout", systemImage: "rectangle.center.inset.filled")
+        }
+        .help("Passe-partout an/aus und Passe-partout-Format")
+    }
+}
+
+/// Sidebar: the passe-partout switch and its format menu as one unit (shared rounded background,
+/// divider between them), set apart from the output format menu. Fixed parts only on the
+/// switch's left, so the switch never moves.
+struct SidebarPassepartoutUnit: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            PassepartoutToggle(style: .sidebar)
+                .fixedSize()
+            Divider()
+                .frame(height: 18)
+            PassepartoutFormatMenu(style: .plain)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .padding(.vertical, 2)
+        .frame(width: Self.width)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Passe-partout")
+    }
+
+    static let width: CGFloat = 220
 }
 
 // MARK: - Effects
