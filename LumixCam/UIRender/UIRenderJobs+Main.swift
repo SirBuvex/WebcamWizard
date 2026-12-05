@@ -46,7 +46,7 @@ extension UIRenderJob {
                         appearances: [.light, .dark]) { _ in AnyView(MainToolbarRow()) },
 
             // The fixed live header of the sidebar with passe-partout off and on: the switch must
-            // stay at the same place although the format menu's title gets longer.
+            // stay at the same place whatever the menus beside it show.
             UIRenderJob("main-sidebar-header-passepartout-aus", size: CGSize(width: 380, height: 260),
                         scenario: PreviewScenario(passepartout: false)) { _ in AnyView(SidebarLiveHeader()) },
             UIRenderJob("main-sidebar-header-passepartout-an", size: CGSize(width: 380, height: 260),

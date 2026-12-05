@@ -99,6 +99,7 @@ struct SidebarLiveHeader: View {
                     .layoutPriority(-1)
                 PassepartoutToggle(style: .sidebar)
                     .fixedSize()
+                PassepartoutFormatMenu()
             }
             EffectQuickBar(layout: .sidebar)
         }
