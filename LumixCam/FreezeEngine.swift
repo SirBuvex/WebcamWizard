@@ -306,6 +306,8 @@ final class OutputStage: @unchecked Sendable {
         let kind: FreezeTransitionKind
         /// Fixed per transition: random effects (glitch, tiles) are reproducible within one run.
         let seed: UInt64
+        /// Strength of the "Schlechte Verbindung" transitions, fixed when the transition starts.
+        let strength: Double
     }
 
     private let lock = NSLock()
@@ -399,7 +401,7 @@ final class OutputStage: @unchecked Sendable {
             if let t = transition, t.kind != .cut, t.duration > 0.01 {
                 // A transition interrupted by another starts from what is shown now (its target).
                 fade = Fade(from: current, start: Self.now(), duration: t.duration, kind: t.kind,
-                            seed: UInt64.random(in: .min ... .max))
+                            seed: UInt64.random(in: .min ... .max), strength: FreezeTransition.connectionStrength)
             } else {
                 fade = nil
             }
@@ -459,7 +461,7 @@ final class OutputStage: @unchecked Sendable {
         if let fade {
             let elapsed = max(now - fade.start, 0)
             frame = blend(image(of: fade.from, now: now, live: live, playback: playback), frame, progress: min(elapsed / fade.duration, 1),
-                          elapsed: elapsed, kind: fade.kind, seed: fade.seed)
+                          elapsed: elapsed, duration: fade.duration, kind: fade.kind, seed: fade.seed, strength: fade.strength)
         }
         guard let frame else { return }
         let adjusted = effects.apply(adjuster.apply(frame))
@@ -476,8 +478,8 @@ final class OutputStage: @unchecked Sendable {
     /// Blends two raw frames (sizes may differ: `from` is scaled to fill `to`). A missing frame
     /// counts as black. Works on the raw source picture, before LUT, format crop and passe-partout:
     /// the effects fill exactly the visible picture and the bars stay clean.
-    private func blend(_ from: CGImage?, _ to: CGImage?, progress p: Double, elapsed: Double,
-                       kind: FreezeTransitionKind, seed: UInt64) -> CGImage? {
+    private func blend(_ from: CGImage?, _ to: CGImage?, progress p: Double, elapsed: Double, duration: Double,
+                       kind: FreezeTransitionKind, seed: UInt64, strength: Double) -> CGImage? {
         guard let reference = to ?? from else { return nil }
         let rect = CGRect(x: 0, y: 0, width: reference.width, height: reference.height)
         func fitted(_ image: CGImage?) -> CIImage {
@@ -491,7 +493,7 @@ final class OutputStage: @unchecked Sendable {
             return scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy)).cropped(to: rect)
         }
         let result = transitions.render(kind, from: fitted(from), to: fitted(to), rect: rect,
-                                        progress: p, elapsed: elapsed, seed: seed)
+                                        progress: p, elapsed: elapsed, seed: seed, duration: duration, strength: strength)
         return ciContext.createCGImage(result, from: rect, format: .BGRA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
     }
 }

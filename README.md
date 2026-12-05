@@ -45,6 +45,12 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
     0,1–3 s; beim ersten Start wird der bisherige gemeinsame Wert für beide übernommen. Auswahl u. a. Überblenden,
     Über Schwarz, Wischen, Zoom-Durchflug, Wirbel, Pixel, Glitch, Lichtblitz, Kacheln, VHS-Rücklauf und
     **Schlechter Empfang** (Bild stockt und springt, zerfällt in Makroblöcke, dann sauber das neue Bild).
+    Gruppe **Schlechte Verbindung** (ab 1.6.8, nach echten Videocall-Artefakten; jeder beginnt mit einem kurzen
+    Hänger und endet sauber im neuen Bild; ein gemeinsamer Regler „Stärke“ von subtil bis übertrieben):
+    **Framedrops** (stockende, sich fangende Bildrate), **Neuaufbau zeilenweise**, **Neuaufbau in Blöcken**
+    (teils mit Farbfehlern), **Unscharf, dann schärfer** (niedrige Auflösung, stufenweise scharf), **Datamosh**
+    (Bewegung verschmiert das alte Bild bis zum Keyframe) und **Teilbereiche eingefroren**. Kontaktbögen unter
+    `docs/freeze-fx-*.png`.
 - **Effekte** (ab 1.6.7, eigener Bereich in der Seitenleiste und Menü „Effekte“): Dauereffekte auf dem gesendeten
   Bild – **Schlechter Empfang** (⌥⌘1), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Einfrieren-Fake** (⌥⌘4, das
   Bild hängt zufällig kurz); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
