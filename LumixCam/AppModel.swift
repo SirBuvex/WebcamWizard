@@ -1599,8 +1599,8 @@ extension AppModel {
     }
 
     /// Back to the live picture (with the chosen transition). Returns how long the transition takes.
-    /// "Netz erholt sich": while "Verbindung bricht ein" runs, the recovery takes over from its
-    /// height and switches it off; else the connection first breaks down on the freeze (preroll).
+    /// "Netz erholt sich": while a "Kurzer Einbruch" runs, the recovery takes over from its
+    /// height and ends it; else the connection first breaks down on the freeze (preroll).
     @discardableResult
     func goLive() -> Double {
         guard freezeActive else { return 0 }
