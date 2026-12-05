@@ -48,7 +48,7 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             SidebarLiveHeader()
             Divider()
-            Picker("Bereich", selection: $storedTab) {
+            Picker("Bereich", selection: Binding(get: { tab }, set: { storedTab = $0 })) {
                 ForEach(SidebarTab.allCases) { t in
                     Text(t.title).tag(t)
                 }
@@ -62,7 +62,6 @@ struct Sidebar: View {
             SidebarTabContent(tab: tab)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onAppear { if let fixedTab { storedTab = fixedTab } }
     }
 }
 

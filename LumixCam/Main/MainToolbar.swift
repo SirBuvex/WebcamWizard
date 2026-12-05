@@ -191,6 +191,7 @@ struct PassepartoutToggle: View {
                 Label("Passe-partout", systemImage: "rectangle.center.inset.filled")
             }
             .toggleStyle(.button)
+            .labelStyle(.iconOnly)
             .help(help)
         case .sidebar:
             Toggle("Passe-partout", isOn: $model.passepartout)
@@ -266,6 +267,7 @@ struct ExposureToolbarButton: View {
             shown.toggle()
         } label: {
             Label("Belichtung", systemImage: "camera.aperture")
+                .labelStyle(.iconOnly)
         }
         .help(model.source == .lumix ? "Belichtung der Lumix (Räder, Korrektur, Weißabgleich)" : "Regler der Webcam")
         .popover(isPresented: $shown, arrowEdge: .bottom) {
@@ -279,6 +281,8 @@ struct ExposureToolbarButton: View {
 /// Content of the exposure popover (also rendered on its own).
 struct ExposurePopoverContent: View {
     @EnvironmentObject var model: AppModel
+    /// false: plain stack instead of the Form (ImageRenderer, which cannot draw a Form).
+    var usesForm = true
 
     var body: some View {
         if model.source == .lumix {
@@ -286,6 +290,17 @@ struct ExposurePopoverContent: View {
                 Label("Keine Kamera verbunden", systemImage: "camera")
                     .foregroundStyle(.secondary)
                     .padding(20)
+            } else if !usesForm {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Belichtung").font(.headline)
+                        Spacer()
+                        ExposureRefreshButton()
+                    }
+                    ExposureControls()
+                }
+                .padding(16)
+                .frame(width: 420)
             } else {
                 Form {
                     Section {

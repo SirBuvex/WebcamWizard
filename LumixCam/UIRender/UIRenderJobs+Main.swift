@@ -61,7 +61,7 @@ extension UIRenderJob {
             // ImageRenderer draws (see `UIRenderJob.Capture`); the window capture shows the pickers.
             UIRenderJob("main-popover-belichtung-glas", size: CGSize(width: 420, height: 640), scenario: .lumixLive,
                         appearances: [.light, .dark], capture: .imageRenderer) { _ in
-                AnyView(ExposurePopoverContent())
+                AnyView(ExposurePopoverContent(usesForm: false))
             },
             UIRenderJob("main-popover-belichtung", size: CGSize(width: 420, height: 640), scenario: .lumixLive) { _ in
                 AnyView(ExposurePopoverContent())

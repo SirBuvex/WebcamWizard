@@ -40,8 +40,10 @@ struct MainWindowContent: View {
                 VStack(spacing: 0) {
                     PreviewView()
                         .frame(minHeight: 260)
+                        .layoutPriority(1)
                     Divider()
                     GalleryStrip(mode: .full)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                     if showLog || forcesLog {
@@ -128,7 +130,8 @@ struct PreviewView: View {
                     Text(placeholderText)
                         .multilineTextAlignment(.center)
                 }
-                .foregroundStyle(.secondary)
+                // On the black picture area: light grey in both appearances.
+                .foregroundStyle(Color.white.opacity(0.65))
                 .padding()
             }
         } banner: {
