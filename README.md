@@ -40,6 +40,20 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
     Übergängen, Spiegeln, LUT und Bildregler wirken live auch auf einen Freeze und lassen sich währenddessen ändern.
   - Während Freeze: türkiser Rahmen und Hinweis „FREEZE – … wird gesendet“ in der Vorschau, oben rechts klein das
     echte Live-Bild („Live (nicht gesendet)“). Klicks in die Vorschau setzen dann keinen Fokus.
+  - **Ausrichthilfe** (ab 1.6.9, nur in der App-Vorschau, nie im Stream): Damit der Übergang zurück zu Live nicht
+    auffällt, zeigt die große Vorschau während eines Freeze das **Live-Bild mit dem Freeze darüber** – man bringt sich
+    wieder in dieselbe Position und geht dann live. Einschalten mit dem Knopf **Ausrichten** neben Freeze, im Menü
+    „Darstellung“ oder mit **⌥⌘A** (nur während eines Freeze); Option „Automatisch an, solange ein Freeze aktiv ist“
+    (nicht beim „Übergang testen“). Darstellung: **Halbtransparent** (Deckkraft 10–90 %), **Differenz** (je schwärzer,
+    desto deckungsgleicher) oder **Konturen** (Kanten des Freeze cyan über dem abgedunkelten Live-Bild), siehe
+    `docs/ausrichthilfe.png`. Unten links zeigt ein Balken die **Deckung** in Prozent (grob gemessen,
+    Helligkeitsänderungen werden herausgerechnet; grün ab 85 %). Während der Ausrichthilfe: oranger Rahmen und Hinweis
+    „AUSRICHTEN – Stream zeigt weiter den Freeze“, oben rechts klein, was wirklich gesendet wird („Gesendet (Freeze)“).
+    Geometrie wie die Ausgabe (Format, Zuschnitt, Passe-partout, Spiegeln); LUT und Bildregler wirken auf beide Bilder,
+    Dauereffekte nur auf den gesendeten Freeze. **Bezugsbild bei Schleifen:** „Gesendetes Bild“ (Standard – genau von
+    diesem Bild startet der Übergang zurück zu Live; es bewegt sich allerdings mit der Schleife), „Letztes Bild“ (bei
+    einer frischen Schleife der Moment des Freeze-Drucks, steht still) oder „Erstes Bild“. Berechnet mit Core Image in
+    Vorschaugröße auf den Live-Bildern der Quelle (Lumix oder Webcam); der Stream läuft unabhängig davon im Freeze-Takt.
   - **Übergänge:** Ein gerade aufgenommener Freeze wechselt sofort ohne Übergang. „Übergang zurück zu Live“ und
     „Übergang in Galerie-Freeze“ (ab 1.6.7, gilt für die ganze Galerie) sind getrennt einstellbar, je mit Dauer
     0,1–3 s; beim ersten Start wird der bisherige gemeinsame Wert für beide übernommen. Auswahl u. a. Überblenden,

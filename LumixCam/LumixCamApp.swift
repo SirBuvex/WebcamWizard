@@ -25,6 +25,7 @@ struct LumixCamApp: App {
                         .pickerStyle(.inline)
                         .labelsHidden()
                 }
+                AlignmentAidMenuItem()
             }
             CommandMenu("Effekte") {
                 EffectsMenuItems()

@@ -28,6 +28,8 @@ final class PreviewState: ObservableObject {
     @Published var image: CGImage?
     /// What the virtual camera gets (bars, transition), drawn by its own preview renderer.
     @Published var output: PreviewFrame?
+    /// Alignment aid: live picture with the freeze laid over it (only while it is on).
+    @Published var alignment: AlignmentFrame?
     @Published var fps: Double = 0
 }
 
@@ -355,7 +357,9 @@ final class AppModel: ObservableObject {
         var label: String { self == .still ? "Standbild" : "Kurze Schleife" }
     }
     /// True while the virtual camera shows a freeze instead of the live picture.
-    @Published private(set) var freezeActive = false
+    @Published private(set) var freezeActive = false {
+        didSet { if freezeActive != oldValue { AlignmentAidController.shared.freezeChanged(active: freezeActive) } }
+    }
     /// Gallery entry shown right now (also a fresh freeze once saved under the same ID).
     @Published private(set) var activeFreezeID: UUID?
     @Published private(set) var activeFreezeIsLoop = false
@@ -811,9 +815,10 @@ final class AppModel: ObservableObject {
         stopPump()
         let stage = self.stage
         let recorder = self.recorder
-        let onFrame: @MainActor (CGImage, PreviewFrame?, Double?) -> Void = { [weak self] image, output, fps in
+        let onFrame: @MainActor (CGImage, PreviewFrame?, AlignmentFrame?, Double?) -> Void = { [weak self] image, output, aligned, fps in
             guard let self, self.isCurrent(camera, session), self.source == .lumix else { return }
             self.preview.image = image
+            self.showAlignment(aligned)
             // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
             if let output, stage.showsLive { self.preview.output = output }
             if let fps { self.preview.fps = fps }
@@ -851,13 +856,13 @@ final class AppModel: ObservableObject {
                     // Ring buffer for the loop freeze (only while chosen): the JPEG as it came.
                     recorder.add(jpeg: jpeg, width: decoded.width, height: decoded.height)
                     // LUT/adjustments, then (while live goes out) every target and the preview.
-                    let (image, output) = stage.live(decoded, jpeg: jpeg)
+                    let (image, output, aligned) = stage.live(decoded, jpeg: jpeg)
                     frames += 1
                     let now = ProcessInfo.processInfo.systemUptime
                     let elapsed = now - windowStart
                     let fps: Double? = elapsed >= 1 ? Double(frames) / elapsed : nil
                     if fps != nil { frames = 0; windowStart = now }
-                    await onFrame(image, output, fps)
+                    await onFrame(image, output, aligned, fps)
                 } catch {
                     if Task.isCancelled || error is CancellationError { return }
                     errors += 1
@@ -1370,20 +1375,25 @@ extension AppModel {
                 self.preview.output = frame
             }
         }
+        AlignmentAidController.shared.onChange = { [weak self] settings in
+            stage.alignment = settings
+            if settings == nil { self?.preview.alignment = nil }
+        }
         webcam.onLog = { [weak self] in self?.append($0) }
         freezes.onLog = { [weak self] in self?.append($0) }
         // Webcam frames (capture queue): ring buffer, stage, then the preview on the main actor.
         webcam.onFrame = { [weak self] raw in
             recorder.add(image: raw)
-            let (image, output) = stage.live(raw, jpeg: nil)
-            Task { @MainActor in self?.webcamFrame(image, output: output) }
+            let (image, output, aligned) = stage.live(raw, jpeg: nil)
+            Task { @MainActor in self?.webcamFrame(image, output: output, aligned: aligned) }
         }
         if let id = source.webcamID { webcam.start(id) }
     }
 
-    private func webcamFrame(_ image: CGImage, output: PreviewFrame?) {
+    private func webcamFrame(_ image: CGImage, output: PreviewFrame?, aligned: AlignmentFrame?) {
         guard source.webcamID != nil else { return }
         preview.image = image
+        showAlignment(aligned)
         // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
         if let output, stage.showsLive { preview.output = output }
         lastSourceFrameAt = Self.now()
@@ -1394,6 +1404,15 @@ extension AppModel {
             webcamFrames = 0
             webcamWindowStart = now
         }
+    }
+
+    /// Alignment frame from a live frame; a late one after the aid was switched off is dropped.
+    private func showAlignment(_ aligned: AlignmentFrame?) {
+        guard AlignmentAidController.shared.active else {
+            if preview.alignment != nil { preview.alignment = nil }
+            return
+        }
+        if let aligned { preview.alignment = aligned }
     }
 
     func configureRecorder() {
@@ -1410,6 +1429,7 @@ extension AppModel {
         stage.clearLive()
         recorder.clear()
         preview.image = nil
+        preview.alignment = nil
         preview.fps = 0
         if !freezeActive, !demoPlaying { preview.output = nil }
         switch new {
@@ -1491,6 +1511,7 @@ extension AppModel {
         activeFreezeID = nil
         activeFreezeIsLoop = false
         freezeTesting = true
+        AlignmentAidController.shared.freezeChanged(active: true, testing: true)
         freezeTestToken += 1
         let token = freezeTestToken
         append("Übergang testen: \(freezeTransition.kind.label)")
