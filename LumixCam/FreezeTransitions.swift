@@ -50,7 +50,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .zoomThrough: "Fahrt mit Zoom-Unschärfe ins alte Bild hinein, das neue landet aus der Nähe."
         case .twirl: "Das Bild verdreht sich zu einem Strudel und entwirbelt sich als neues Bild."
         case .pixelate: "Das Bild zerfällt stufig in immer größere Pixel und baut sich neu auf."
-        case .glitch: "Digitale Störung: Farbkanäle versetzt, Zeilenblöcke springen, altes und neues Bild flackern, dann sauber das neue."
+        case .glitch: "Digitale Störung: versetzte Zeilenblöcke, kurze Einsprengsel des anderen Bilds, leicht verschobene Farbkanäle, dann sauber das neue."
         case .flash: "Das alte Bild überstrahlt zu einem Weißblitz, aus dem das neue Bild auftaucht."
         case .shatter: "Das alte Bild zerfällt in Kacheln, die wegfliegen und das neue freilegen."
         case .vhsRewind: "Wie ein zurückspulendes Videoband: Bild rollt, Störstreifen, blasse Farben, „◀◀“."
@@ -185,46 +185,45 @@ final class FreezeTransitionRenderer {
 
     // MARK: Spectacular
 
-    /// Digital glitch: changes 24 times a second (seeded), stutters between both pictures,
-    /// shifted line blocks, RGB split, scanlines and noise; fades to the clean new picture.
+    /// Digital glitch: the picture crossfades softly underneath; on top, 15 times a second
+    /// (every second output frame, seeded) a few shifted line blocks, short slivers of the other
+    /// picture, a slight RGB split, scanlines and grain. No full-frame jumps between old and new
+    /// picture and no inverted blocks: it disturbs, but does not strobe. Ends on the clean new picture.
     private func glitch(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double, elapsed: Double, seed: UInt64) -> CIImage {
         let w = r.width, h = r.height
-        let step = UInt64(max(elapsed, 0) * 24)
+        let step = UInt64(max(elapsed, 0) * 15)
         var rng = SplitMix64(seed: seed ^ (step &* 0xD6E8_FEB8_6659_FD93))
-        let attack = Self.smoothstep(0, 0.1, p), release = 1 - Self.smoothstep(0.72, 1, p)
-        let env = attack * release * (0.5 + 0.5 * rng.unit())
-        let showB = p > 0.84 || (p > 0.08 && rng.unit() < Self.smoothstep(0.12, 0.78, p))
-        let base = showB ? b : a, other = showB ? a : b
-        guard env > 0.02 else { return p < 0.5 ? a : b }
+        let attack = Self.smoothstep(0, 0.12, p), release = 1 - Self.smoothstep(0.7, 1, p)
+        let env = attack * release * (0.75 + 0.25 * rng.unit())
+        let mixed = Self.dissolve(a, b, Self.smoothstep(0.35, 0.65, p))
+        guard env > 0.02 else { return mixed }
+        let other = p < 0.5 ? b : a
 
-        // Whole frame jitter.
-        var out = base.clampedToExtent().transformed(by: CGAffineTransform(translationX: rng.signed() * w * 0.012 * env, y: 0)).cropped(to: r)
+        // Slight whole-frame jitter.
+        var out = mixed.clampedToExtent().transformed(by: CGAffineTransform(translationX: rng.signed() * w * 0.006 * env, y: 0)).cropped(to: r)
 
-        // Shifted blocks, some from the other picture, some inverted or channel-tinted.
-        let bands = 2 + Int(Double(10) * env * rng.unit())
+        // Shifted line blocks; now and then one shows the other picture (a short sliver, not the frame).
+        let bands = 1 + Int(Double(5) * env * rng.unit())
         for _ in 0 ..< bands {
-            let bh = h * (0.008 + 0.14 * rng.unit() * rng.unit())
+            let bh = h * (0.006 + 0.08 * rng.unit() * rng.unit())
             let y = rng.unit() * (h - bh)
-            let dx = rng.signed() * w * 0.2 * env
-            let source = rng.unit() < 0.35 ? other : base
+            let dx = rng.signed() * w * 0.08 * env
+            let source = rng.unit() < 0.25 ? other : mixed
             var band = source.clampedToExtent().transformed(by: CGAffineTransform(translationX: dx, y: 0))
                 .cropped(to: CGRect(x: 0, y: y, width: w, height: bh))
-            let fx = rng.unit()
-            if fx < 0.1 * env {
-                band = band.applyingFilter("CIColorInvert")
-            } else if fx < 0.3 * env {
+            if rng.unit() < 0.2 * env {
                 band = Self.channels(band, r: rng.unit() < 0.5 ? 1 : 0, g: 1, b: rng.unit() < 0.5 ? 1 : 0)
             }
             out = band.composited(over: out)
         }
 
         // RGB split.
-        let off = w * (0.004 + 0.025 * env * (0.4 + 0.6 * rng.unit()))
-        out = Self.rgbSplit(out, r, dx: off, dy: h * 0.006 * env * rng.signed())
+        let off = w * (0.002 + 0.01 * env * (0.5 + 0.5 * rng.unit()))
+        out = Self.rgbSplit(out, r, dx: off, dy: h * 0.003 * env * rng.signed())
 
-        // Scanlines and noise.
-        out = Self.scanlines(r, alpha: 0.28 * env).composited(over: out)
-        out = Self.noise(r, alpha: 0.2 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 540))
+        // Scanlines and grain.
+        out = Self.scanlines(r, alpha: 0.16 * env).composited(over: out)
+        out = Self.noise(r, alpha: 0.1 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 540))
             .composited(over: out)
         return out.cropped(to: r)
     }

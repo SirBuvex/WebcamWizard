@@ -252,10 +252,21 @@ final class OutputStage: @unchecked Sendable {
         let image = adjuster.apply(raw)
         guard liveOut else { return (image, nil) }
         let output: PreviewFrame? = renderLock.withLock {
+            // A switch to a freeze or a transition may have happened while adjusting: then the
+            // player owns the output, and this stale live frame must not land after its first frame.
+            guard showsLive else { return nil }
             for buffer in renderer.render(image) { sink.send(buffer) }
             return previewRenderer.renderPreview(image)
         }
         return (image, output)
+    }
+
+    /// True while plain live goes out (no freeze, no transition running).
+    var showsLive: Bool {
+        lock.withLock {
+            if case .live = current, fade == nil { return true }
+            return false
+        }
     }
 
     /// Forget the last live frame (source switched or gone).
@@ -335,10 +346,13 @@ final class OutputStage: @unchecked Sendable {
         }
         guard let frame else { return }
         let adjusted = adjuster.apply(frame)
-        let output: PreviewFrame? = renderLock.withLock {
+        let output: PreviewFrame?? = renderLock.withLock {
+            // Plain live took over meanwhile (only after a switch back without transition).
+            if showsLive { return .none }
             for buffer in renderer.render(adjusted) { sink.send(buffer) }
-            return previewRenderer.renderPreview(adjusted)
+            return .some(previewRenderer.renderPreview(adjusted))
         }
+        guard let output else { return }
         onPreview?(output)
     }
 

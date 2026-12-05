@@ -397,6 +397,9 @@ final class AppModel: ObservableObject {
     // not make the health check report a frozen picture.
     private var connectedAt = -Double.infinity
     private var lastFrameAt = -Double.infinity
+    /// Last frame of the active source, Lumix or webcam (the Lumix-only `lastFrameAt` feeds the
+    /// health check). Decides whether the transition demo has to draw its test picture itself.
+    private var lastSourceFrameAt = -Double.infinity
     private var autoReconnects = 0
     private var refreshToken = 0
     private var lastSinkFailure: String?
@@ -774,9 +777,11 @@ final class AppModel: ObservableObject {
         let onFrame: @MainActor (CGImage, PreviewFrame?, Double?) -> Void = { [weak self] image, output, fps in
             guard let self, self.isCurrent(camera, session), self.source == .lumix else { return }
             self.preview.image = image
-            if let output { self.preview.output = output }
+            // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
+            if let output, stage.showsLive { self.preview.output = output }
             if let fps { self.preview.fps = fps }
             self.lastFrameAt = Self.now()
+            self.lastSourceFrameAt = self.lastFrameAt
             self.autoReconnects = 0
             if self.liveViewStarting { self.liveViewStarting = false }
             if self.connectionProblem != nil { self.connectionProblem = nil }
@@ -862,7 +867,7 @@ final class AppModel: ObservableObject {
                 while Self.now() < end {
                     guard !Task.isCancelled, let self else { return }
                     // No live frames: draw the test picture here (else the pump draws the preview).
-                    if Self.now() - self.lastFrameAt > 0.3, !self.freezeActive, let testImage {
+                    if Self.now() - self.lastSourceFrameAt > 0.3, !self.freezeActive, let testImage {
                         self.preview.output = renderer.renderPreview(testImage)
                     }
                     try? await Task.sleep(nanoseconds: 33_000_000)
@@ -879,7 +884,7 @@ final class AppModel: ObservableObject {
         guard demoPlaying else { return }
         demoPlaying = false
         previewRenderer.passepartout = passepartoutSetting
-        if Self.now() - lastFrameAt > 0.3, !freezeActive { preview.output = nil }
+        if Self.now() - lastSourceFrameAt > 0.3, !freezeActive { preview.output = nil }
     }
 
     /// 4:3 test picture for the transition preview without camera (grey gradient, grid, a "face").
@@ -1341,7 +1346,9 @@ extension AppModel {
     private func webcamFrame(_ image: CGImage, output: PreviewFrame?) {
         guard source.webcamID != nil else { return }
         preview.image = image
-        if let output { preview.output = output }
+        // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
+        if let output, stage.showsLive { preview.output = output }
+        lastSourceFrameAt = Self.now()
         webcamFrames += 1
         let now = ProcessInfo.processInfo.systemUptime
         if now - webcamWindowStart >= 1 {
