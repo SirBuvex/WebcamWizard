@@ -1,7 +1,7 @@
-# WebCamWizard
+# WebcamWizard
 
 Ersatz für die Panasonic „LUMIX Webcam Software (Beta)“, die ab macOS 14.1 nicht mehr läuft.
-WebCamWizard (bis Version 1.5 „LumixCam“) holt das Live-Bild einer **Lumix GH7** über USB (Modus **PC(Tether)**)
+WebcamWizard (bis Version 1.5 „LumixCam“) holt das Live-Bild einer **Lumix GH7** über USB (Modus **PC(Tether)**)
 oder einer **normalen Webcam**, zeigt es an, stellt es als Webcam **„LUMIX GH7 …“** für Zoom, Teams, FaceTime, OBS usw.
 bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert die Belichtung der Lumix vom Mac aus.
 
@@ -115,7 +115,7 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
 | --- | --- | --- |
 | `LumixPTP` | `Packages/LumixPTP` | PTP-Protokoll und Panasonic-Befehle über ImageCaptureCore, mit Unit-Tests |
 | `lumix-probe` | `Packages/LumixPTP/Sources/lumix-probe` | Test- und Diagnosetool für die Kommandozeile |
-| `WebCamWizard.app` | `LumixCam` | Vorschau, Quelle (Lumix/Webcam), Freeze und Galerie, Räder, Einstellungen; liefert Bilder an die virtuelle Kamera |
+| `WebcamWizard.app` | `LumixCam` | Vorschau, Quelle (Lumix/Webcam), Freeze und Galerie, Räder, Einstellungen; liefert Bilder an die virtuelle Kamera |
 | Camera Extension | `LumixCameraExtension` | CoreMediaIO-Kameras „LUMIX GH7 …“ (eine pro Seitenverhältnis), ersetzt das alte DAL-Plugin |
 
 Die Panasonic-Befehlscodes stammen aus libgphoto2 (`camlibs/ptp2`). Der Code hier ist eigenständig.
@@ -142,13 +142,13 @@ Der Verschlusswinkel (Property `0x02000034`, Hundertstel Grad) wurde direkt an d
 xcodebuild -project LumixCam.xcodeproj -scheme LumixCam -configuration Debug -derivedDataPath build build
 ```
 
-Das Ergebnis ist `build/Build/Products/Debug/WebCamWizard.app` (Projekt und Schema heißen weiter „LumixCam“).
+Das Ergebnis ist `build/Build/Products/Debug/WebcamWizard.app` (Projekt und Schema heißen weiter „LumixCam“).
 Alternativ `LumixCam.xcodeproj` in Xcode öffnen und ▶︎ drücken. Vorschau und Steuerung funktionieren auch ohne
 installierte virtuelle Kamera.
 
 Mit dem Startargument `-designPreview` zeigt die App nur die Räder mit Beispielwerten, ohne Kamera:
 ```bash
-open -n build/Build/Products/Debug/WebCamWizard.app --args -designPreview
+open -n build/Build/Products/Debug/WebcamWizard.app --args -designPreview
 ```
 
 ## Virtuelle Kamera aktivieren
@@ -158,7 +158,7 @@ Das kostenlose „Personal Team“ reicht dafür nicht; Xcode meldet dann einen 
 
 1. Xcode → Einstellungen → Accounts: Das bezahlte Team muss in der Liste stehen. Seine Team-ID in
    `project.yml` bei `DEVELOPMENT_TEAM` eintragen und `xcodegen generate` ausführen.
-2. Mit Signierung bauen (ohne `CODE_SIGNING_ALLOWED=NO`) und `WebCamWizard.app` **nach /Programme kopieren**.
+2. Mit Signierung bauen (ohne `CODE_SIGNING_ALLOWED=NO`) und `WebcamWizard.app` **nach /Programme kopieren**.
 3. Die App von dort starten, **Virtuelle Kamera → Installieren** klicken und unter
    *Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen → Kameraerweiterungen* erlauben.
 4. In FaceTime, Zoom usw. die Kamera **„LUMIX GH7 …“** mit dem in der App gewählten Seitenverhältnis wählen (z. B. „LUMIX GH7 16:9“). Ohne Bilder aus der App, etwa weil sie nicht läuft
@@ -190,27 +190,29 @@ App keinen Grund zur Aktualisierung.
 und nicht den Steuerkanal zur App. Ebenso für Version 1.2 (zwei eigene Kameras A/B): Die Erweiterung 1.1 kennt nur eine Kamera „Eigenes“. Version 1.3 benennt A/B in „Preset A“/„Preset B“ um; die Erweiterung erzeugt die Namen, also auch hier neu installieren, sonst heißen die Kameras weiter „Eigenes A/B“ (funktionieren aber).
 Nach der Neuinstallation die Kamera in den Videocall-Apps neu auswählen.
 
-### Umbenennung LumixCam → WebCamWizard (1.6)
+### Umbenennung LumixCam → WebcamWizard (1.6)
 
-Sichtbarer Name (Dock, Menüleiste, Fenster, „Über“) und Bundle-Name sind jetzt „WebCamWizard“, die App liegt als
-`/Applications/WebCamWizard.app`. **Unverändert** bleiben Bundle-IDs (`com.lumixcam.LumixCam`, Erweiterung
+Seit 1.6.1 schreibt sich der Name „WebcamWizard“ (kleines c, vorher „WebCamWizard“); sonst gilt alles hier Gesagte unverändert.
+
+Sichtbarer Name (Dock, Menüleiste, Fenster, „Über“) und Bundle-Name sind jetzt „WebcamWizard“, die App liegt als
+`/Applications/WebcamWizard.app`. **Unverändert** bleiben Bundle-IDs (`com.lumixcam.LumixCam`, Erweiterung
 `com.lumixcam.LumixCam.CameraExtension`), App-Group, Kamera-Namen „LUMIX GH7 …“ und die Erweiterung selbst (1.3.1, Build 8).
 Einstellungen, Kamera-Berechtigung, LUTs und Freezes bleiben dadurch erhalten, und es ist keine neue Freigabe nötig.
 
 **Die alte `/Applications/LumixCam.app` nicht löschen (vorerst).** macOS merkt sich zu jeder Systemerweiterung die
 enthaltende App (`/Library/SystemExtensions/db.plist`: `container.bundlePath = /Applications/LumixCam.app`). Wird diese
-App gelöscht (Papierkorb), kann macOS die Erweiterung deinstallieren (Apple beschreibt das für das Löschen der enthaltenden App); danach bräuchte „Installieren“ in WebCamWizard eine
-neue Freigabe. Gleiche Versionsnummer bedeutet: WebCamWizard stellt beim Start keine Aktivierungsanfrage, die Erweiterung
-bleibt der alten App zugeordnet. Beim nächsten Update der Erweiterung (höhere Build-Nummer) aktiviert WebCamWizard sie aus
-dem eigenen Bundle; danach steht WebCamWizard als Container in `db.plist` (prüfen mit
+App gelöscht (Papierkorb), kann macOS die Erweiterung deinstallieren (Apple beschreibt das für das Löschen der enthaltenden App); danach bräuchte „Installieren“ in WebcamWizard eine
+neue Freigabe. Gleiche Versionsnummer bedeutet: WebcamWizard stellt beim Start keine Aktivierungsanfrage, die Erweiterung
+bleibt der alten App zugeordnet. Beim nächsten Update der Erweiterung (höhere Build-Nummer) aktiviert WebcamWizard sie aus
+dem eigenen Bundle; danach steht WebcamWizard als Container in `db.plist` (prüfen mit
 `plutil -p /Library/SystemExtensions/db.plist | grep bundlePath`), und erst dann kann `LumixCam.app` weg.
-Bis dahin liegen zwei Apps mit derselben Bundle-ID in /Programme; zum Starten immer WebCamWizard nehmen.
+Bis dahin liegen zwei Apps mit derselben Bundle-ID in /Programme; zum Starten immer WebcamWizard nehmen.
 
 ## App-Symbol
 
 Das Symbol (Kamera, deren Blitz ein Spinnennetz ist, darüber ein Zauberstab) ist ein Icon-Composer-Dokument:
-`Icon/WebCamWizard.icon`. Die Ebenen liegen einzeln als SVG unter `docs/icon-layers/` (mit Anleitung und
-Generator-Skript), eine Vorschau unter `docs/WebCamWizard-icon-512.png`.
+`Icon/WebcamWizard.icon`. Die Ebenen liegen einzeln als SVG unter `docs/icon-layers/` (mit Anleitung und
+Generator-Skript), eine Vorschau unter `docs/WebcamWizard-icon-512.png`.
 
 ## Prüfen
 
@@ -237,6 +239,6 @@ Diagnose mit `lumix-probe` (die App vorher beenden, es darf nur eine App mit der
 | Status orange, Bild eingefroren | „Neu verbinden“. Hilft das nicht, ist meist die Kamera selbst hängen geblieben: aus- und einschalten. |
 | Rad grau mit Hinweis | Die Kamera lässt den Wert im aktuellen Modus nicht zu. Belichtungsmodus wechseln (Foto: Modus-Rad, Video: Menü Kreativ-Video). |
 | Wert springt zurück, orangener Hinweis | Die Kamera hat den Wert abgelehnt (z. B. außerhalb des erlaubten Bereichs). |
-| Webcam fehlt in der Quellen-Liste | Kamera-Zugriff für WebCamWizard erlauben (Systemeinstellungen → Datenschutz & Sicherheit → Kamera). Die eigenen „LUMIX GH7 …“-Kameras sind absichtlich ausgeblendet. |
+| Webcam fehlt in der Quellen-Liste | Kamera-Zugriff für WebcamWizard erlauben (Systemeinstellungen → Datenschutz & Sicherheit → Kamera). Die eigenen „LUMIX GH7 …“-Kameras sind absichtlich ausgeblendet. |
 | „LUMIX GH7 …“ fehlt in Apps | Erweiterung installiert und erlaubt? App in /Programme? Videocall-App nach der Freigabe neu starten. Es erscheinen die Kamera der gewählten Voreinstellung sowie „Preset A“ und „Preset B“. |
 | Logs der Erweiterung | `log stream --predicate 'subsystem == "com.lumixcam.LumixCam.CameraExtension"'` |

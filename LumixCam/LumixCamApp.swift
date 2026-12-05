@@ -6,7 +6,7 @@ struct LumixCamApp: App {
     private static let designPreview = CommandLine.arguments.contains("-designPreview")
 
     var body: some Scene {
-        WindowGroup("WebCamWizard") {
+        WindowGroup("WebcamWizard") {
             if Self.designPreview {
                 DesignPreviewRoot()
             } else {
