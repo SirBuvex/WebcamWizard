@@ -34,6 +34,12 @@ bereit, kann das Bild per **Freeze** anhalten (Standbild oder kurze Schleife) un
   Passe-partout-Verhältnis, Balkenfarbe, welche Kamera im Call zu wählen ist, „Außerdem in Benutzung“),
   **Virtuelle Kamera** (Status, Installieren, Entfernen) und **Erscheinungsbild** (Hell/Dunkel, Verschluss-Anzeige,
   HUD beim Start, Dock-Status, Entwickler: Glas-Tuning-Menü).
+- **Tour „Funktionen vorstellen“ (ab 1.7.2):** Sechs Seiten (Willkommen, Formate und Passe-partout, Freeze und
+  Galerie, Effekte, Steuerung im Call, Einrichtung mit Status der virtuellen Kamera) in einem eigenen, nicht modalen
+  Fenster. Erscheint beim ersten Start und einmal nach Updates mit neuer Hauptfunktion (Schlüssel
+  `onboardingSeenVersion`), sonst über **Hilfe › Funktionen vorstellen …**. ←/→ blättern, ↩ weiter, Esc schließt;
+  „Nach Updates nicht mehr zeigen“ schaltet das automatische Öffnen ab. Konzept und Texte:
+  `docs/onboarding-konzept.md`, Renderings `docs/splash-*.png`.
 
 ### Tastenkürzel
 

@@ -38,7 +38,7 @@ struct UIRenderJob {
 
 extension UIRenderJob {
     /// All registered jobs; each area keeps its own list in its own file.
-    static var allJobs: [UIRenderJob] { mainJobs + settingsJobs + hudJobs }
+    static var allJobs: [UIRenderJob] { mainJobs + settingsJobs + hudJobs + onboardingJobs }
 }
 
 /// Offscreen render harness, started with `-renderUI <folder> [-renderFilter <substring>]`
