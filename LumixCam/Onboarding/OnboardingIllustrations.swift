@@ -205,7 +205,7 @@ private struct FreezeIllustration: View {
 
 /// Picture with a glitch (colour fringes, scan lines), the effect symbols in a row below.
 private struct EffectsIllustration: View {
-    private static let kinds: [LiveEffectKind] = [.connPermanent, .glitch, .vhs, .freezeFake, .lowResolution]
+    private static let kinds: [LiveEffectKind] = [.lowBitrate, .glitch, .vhs, .freezeFake, .lowResolution]
 
     var body: some View {
         OnboardingLoop(phases: [0, 1, 2], still: 1, interval: 0.9) { phase in
