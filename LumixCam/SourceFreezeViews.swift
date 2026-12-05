@@ -327,6 +327,8 @@ struct FreezeSection: View {
 struct FreezeTransitionPicker: View {
     let title: String
     @Binding var transition: FreezeTransition
+    /// One strength for the whole "Schlechte Verbindung" group (both pickers).
+    @AppStorage(FreezeTransition.connectionStrengthKey) private var connectionStrength = 0.5
 
     var body: some View {
         Picker(title, selection: $transition.kind) {
@@ -354,6 +356,18 @@ struct FreezeTransitionPicker: View {
             } label: {
                 Text("Dauer")
             }
+        }
+        if transition.kind.category == .connection {
+            LabeledContent {
+                HStack {
+                    Text("subtil").font(.caption).foregroundStyle(.secondary)
+                    Slider(value: $connectionStrength, in: 0 ... 1)
+                    Text("übertrieben").font(.caption).foregroundStyle(.secondary)
+                }
+            } label: {
+                Text("Stärke")
+            }
+            .help("Gilt für alle Übergänge „Schlechte Verbindung“: links realistisch und kurz gestört, rechts mehr Aussetzer, längere Hänger, gröbere Artefakte.")
         }
     }
 }
