@@ -11,7 +11,37 @@ import SwiftUI
 enum LiveEffectKind: String, CaseIterable, Identifiable {
     // Raw values are part of the settings keys; keep them.
     case badSignal, glitch, vhs, freezeFake
+    /// Continuous: the call sends at a reduced resolution (group "Schlechte Verbindung").
+    case lowResolution
+    /// Bursts built from the "Schlechte Verbindung" transitions (hang, artefacts, back to live).
+    case connFrameDrops, connRowRebuild, connBlockRebuild, connBlurSharpen, connDatamosh, connFrozenRegions
     var id: String { rawValue }
+
+    enum Group { case classic, connection }
+
+    var group: Group {
+        switch self {
+        case .badSignal, .glitch, .vhs, .freezeFake: .classic
+        default: .connection
+        }
+    }
+
+    static let classic = allCases.filter { $0.group == .classic }
+    /// The burst effects of the group "Schlechte Verbindung" (with "Jetzt auslösen").
+    static let connectionBursts = allCases.filter { $0.transition != nil }
+
+    /// Transition whose renderer draws one burst.
+    var transition: FreezeTransitionKind? {
+        switch self {
+        case .connFrameDrops: .frameDrops
+        case .connRowRebuild: .rowRebuild
+        case .connBlockRebuild: .blockRebuild
+        case .connBlurSharpen: .lowResolution
+        case .connDatamosh: .datamosh
+        case .connFrozenRegions: .frozenRegions
+        default: nil
+        }
+    }
 
     var label: String {
         switch self {
@@ -19,6 +49,8 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "Glitch"
         case .vhs: "VHS / Rauschen"
         case .freezeFake: "Einfrieren-Fake"
+        case .lowResolution: "Schlechte Auflösung"
+        default: transition?.label ?? rawValue
         }
     }
 
@@ -28,6 +60,13 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "bolt.horizontal"
         case .vhs: "tv"
         case .freezeFake: "pause.rectangle"
+        case .lowResolution: "square.grid.3x3"
+        case .connFrameDrops: "film.stack"
+        case .connRowRebuild: "text.alignleft"
+        case .connBlockRebuild: "square.grid.2x2"
+        case .connBlurSharpen: "camera.filters"
+        case .connDatamosh: "paintbrush.pointed"
+        case .connFrozenRegions: "rectangle.dashed"
         }
     }
 
@@ -37,25 +76,42 @@ enum LiveEffectKind: String, CaseIterable, Identifiable {
         case .glitch: "Ab und zu kurze digitale Störungen: versetzte Zeilen, verschobene Farbkanäle, Körnung."
         case .vhs: "Dauernd wie ein altes Videoband: blasse, verschmierte Farben, Rauschen, Zeilen; ab und zu Spurlage-Störungen."
         case .freezeFake: "Das Bild bleibt ab und zu kurz hängen, als wäre die Verbindung weg, und läuft dann weiter."
+        case .lowResolution: "Dauernd so, als hätte der Call die Auflösung heruntergeregelt: weich, matschig, leichte Kompressionsblöcke, weniger Farbe, bei viel Stärke stockender. Schwankend: wechselt in Stufen wie eine adaptive Bitrate."
+        case .connFrameDrops: "Das Bild hängt kurz, dann läuft es stockend weiter (fehlende und doppelte Bilder), bis es sich fängt."
+        case .connRowRebuild: "Das Bild hängt, dann baut sich das aktuelle ruckweise von oben nach unten neu auf."
+        case .connBlockRebuild: "Das Bild hängt, dann springen Makroblöcke in zufälliger Reihenfolge aufs aktuelle Bild, einige kurz mit falscher Farbe."
+        case .connBlurSharpen: "Das Bild hängt, dann kommt es grob und matschig zurück und wird in wenigen Stufen wieder scharf."
+        case .connDatamosh: "Das Bild hängt, dann verschmiert die Bewegung die Pixel des hängenden Bilds, bis ein sauberes Bild alles ersetzt."
+        case .connFrozenRegions: "Das Bild hängt, dann läuft es weiter – nur einige Rechtecke bleiben noch stehen und lösen sich nacheinander."
         }
     }
 
-    /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘4 (⌥⌘0: all off).
-    var shortcutKey: Character {
+    /// Shortcut to switch it on/off: ⌥⌘1 … ⌥⌘5 (⌥⌘0: all off). The bursts have none (they have a trigger).
+    var shortcutKey: Character? {
         switch self {
         case .badSignal: "1"
         case .glitch: "2"
         case .vhs: "3"
         case .freezeFake: "4"
+        case .lowResolution: "5"
+        default: nil
         }
     }
 
-    var shortcutLabel: String { "⌥⌘\(shortcutKey)" }
+    var shortcutLabel: String { shortcutKey.map { "⌥⌘\($0)" } ?? "" }
+
+    /// Shortcut "Jetzt auslösen" of a burst: ⌃⌥⌘1 … ⌃⌥⌘6.
+    var triggerKey: Character? {
+        Self.connectionBursts.firstIndex(of: self).map { Character(String($0 + 1)) }
+    }
+
+    var triggerLabel: String { triggerKey.map { "⌃⌥⌘\($0)" } ?? "" }
 
     /// What "Häufigkeit" means for this effect (VHS is always on, its frequency is for the bursts).
     var frequencyHelp: String {
         switch self {
         case .vhs: "Wie oft zusätzlich Spurlage-Störungen durchs Bild laufen (selten: etwa alle 25 s, oft: alle 1–2 s)."
+        case .lowResolution: "Wie oft die Auflösung wechselt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         default: "Wie oft der Effekt auftritt (selten: etwa alle 25 s, oft: alle 1–2 s)."
         }
     }
@@ -67,6 +123,8 @@ struct LiveEffectSetting: Equatable {
     var strength = 0.5
     /// 0 … 1
     var frequency = 0.5
+    /// Only "Schlechte Auflösung": the resolution changes in steps over time.
+    var fluctuating = false
 }
 
 typealias LiveEffectSettings = [LiveEffectKind: LiveEffectSetting]
@@ -81,6 +139,12 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         let start: Double
         let duration: Double
         let seed: UInt64
+        /// Strength fixed for the whole burst (the transition renderers expect it constant).
+        var strength = 0.5
+        /// Started with "Jetzt auslösen": runs to its end even if the effect is not switched on.
+        var triggered = false
+        /// "Schlechte Verbindung" bursts: the picture at the start (owned copy) the burst hangs on.
+        var held: CGImage?
     }
     private struct State {
         var nextAt: Double
@@ -90,11 +154,20 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private let lock = NSLock()
     private var _settings: LiveEffectSettings = [:]
     private var states: [LiveEffectKind: State] = [:]
+    /// Bursts requested with "Jetzt auslösen", started with the next frame.
+    private var pending: [LiveEffectKind: Event] = [:]
+    /// One renderer per burst effect (they keep state between the frames of a burst).
+    private var renderers: [LiveEffectKind: FreezeTransitionRenderer] = [:]
     /// Picture held by the fake freeze.
     private var held: CGImage?
     /// Last sent picture (for the stutter of "bad signal").
     private var previous: (time: Double, image: CGImage)?
     private var stutterHold: (step: UInt64, image: CGImage)?
+    /// "Schlechte Auflösung": current rung of the resolution ladder, next change (fluctuating),
+    /// last sent picture for the reduced frame rate.
+    private var lowResRung: Int?
+    private var lowResNextAt = 0.0
+    private var lowResHold: (slot: Int, image: CGImage)?
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
@@ -110,11 +183,45 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         lock.withLock { states[kind]?.event.map { ($0.start, $0.duration) } }
     }
 
+    /// Height of the current rung of "Schlechte Auflösung" when fluctuating (else nil); for tests.
+    var lowResRungHeight: Double? { lock.withLock { lowResRung.map { Self.lowResLadder[$0] } } }
+
+    /// Starts one burst of a "Schlechte Verbindung" effect with the next frame, also when it is
+    /// not switched on (ignored while one of it runs). Returns its duration in seconds.
+    @discardableResult
+    func trigger(_ kind: LiveEffectKind) -> Double {
+        lock.withLock {
+            guard kind.transition != nil else { return 0 }
+            if let e = states[kind]?.event { return e.duration }
+            let strength = _settings[kind]?.strength ?? 0.5
+            let e = Event(start: 0, duration: Self.burstDuration(kind, strength: strength, random: Double.random(in: 0 ... 1)),
+                          seed: UInt64.random(in: .min ... .max), strength: strength, triggered: true)
+            pending[kind] = e
+            return e.duration
+        }
+    }
+
+    /// Ends every running burst at once (back to the clean picture with the next frame).
+    func cancelAll() {
+        lock.withLock {
+            states = [:]
+            pending = [:]
+            renderers = [:]
+            held = nil
+            stutterHold = nil
+            lowResRung = nil
+            lowResHold = nil
+        }
+    }
+
     /// Mean pause between two bursts for a frequency 0 … 1: 25 s … 1.5 s (geometric).
     static func meanInterval(_ frequency: Double) -> Double {
         25 * pow(1.5 / 25, min(max(frequency, 0), 1))
     }
 
+    /// Bursts of "Schlechte Verbindung": 0.6 s (subtle) … 2.5 s (strong) ±15 %. The length comes
+    /// from the strength (no extra slider): a heavier outage hangs longer and needs longer to
+    /// recover, and the renderers scale their artefacts with the same strength.
     static func burstDuration(_ kind: LiveEffectKind, strength s: Double, random u: Double) -> Double {
         let k = 0.6 + 0.8 * u
         switch kind {
@@ -122,6 +229,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         case .glitch: return (0.15 + 0.7 * s) * k
         case .vhs: return (0.5 + 1.5 * s) * k
         case .freezeFake: return (0.5 + 3.5 * s) * k
+        case .lowResolution: return 0
+        default: return min(max((0.6 + 1.9 * min(max(s, 0), 1)) * (0.85 + 0.3 * u), 0.6), 2.5)
         }
     }
 
@@ -132,23 +241,38 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         let settings = _settings
         // Burst scheduling.
         var active: [LiveEffectKind: (Event, LiveEffectSetting)] = [:]
-        for kind in LiveEffectKind.allCases {
-            guard let s = settings[kind], s.enabled else {
-                states[kind] = nil
+        for kind in LiveEffectKind.allCases where kind != .lowResolution {
+            let s = settings[kind] ?? LiveEffectSetting()
+            var state = states[kind]
+            if let e = state?.event, now - e.start >= e.duration {
+                state?.event = nil
+                state?.nextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.4 ... 1.6)
+                renderers[kind] = nil
+            }
+            if var e = pending.removeValue(forKey: kind), state?.event == nil {
+                e = Event(start: now, duration: e.duration, seed: e.seed, strength: e.strength, triggered: true)
+                if state == nil { state = State(nextAt: now + Self.meanInterval(s.frequency) * Double.random(in: 0.4 ... 1.6), event: nil) }
+                state?.event = e
+            }
+            guard s.enabled else {
+                // A burst started with "Jetzt auslösen" runs to its end.
+                if let st = state, let e = st.event, e.triggered {
+                    states[kind] = st
+                    active[kind] = (e, s)
+                } else {
+                    states[kind] = nil
+                    renderers[kind] = nil
+                }
                 continue
             }
             // Freshly switched on: the first burst comes soon, so you see that it works.
-            var state = states[kind] ?? State(nextAt: now + 0.4 + 0.6 * Double.random(in: 0 ... 1), event: nil)
-            if let e = state.event, now - e.start >= e.duration {
-                state.event = nil
-                state.nextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.4 ... 1.6)
+            var st = state ?? State(nextAt: now + 0.4 + 0.6 * Double.random(in: 0 ... 1), event: nil)
+            if st.event == nil, now >= st.nextAt {
+                st.event = Event(start: now, duration: Self.burstDuration(kind, strength: s.strength, random: Double.random(in: 0 ... 1)),
+                                 seed: UInt64.random(in: .min ... .max), strength: s.strength)
             }
-            if state.event == nil, now >= state.nextAt {
-                state.event = Event(start: now, duration: Self.burstDuration(kind, strength: s.strength, random: Double.random(in: 0 ... 1)),
-                                    seed: UInt64.random(in: .min ... .max))
-            }
-            states[kind] = state
-            if let e = state.event { active[kind] = (e, s) }
+            states[kind] = st
+            if let e = st.event { active[kind] = (e, s) }
         }
 
         // Fake freeze wins: the picture just hangs (nothing else moves on it).
@@ -160,14 +284,53 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
         }
 
         let vhsOn = settings[.vhs]?.enabled == true
-        guard vhsOn || !active.isEmpty else {
+        let lowRes = settings[.lowResolution].flatMap { $0.enabled ? $0 : nil }
+        if lowRes == nil { lowResRung = nil; lowResHold = nil }
+        guard vhsOn || lowRes != nil || !active.isEmpty else {
             stutterHold = nil
             remember(image, now: now, owned: false)
             return image
         }
 
+        // Reduced frame rate of "Schlechte Auflösung": repeat the last sent picture.
+        var lowResSlot: Int?
+        if let lowRes {
+            let fps = Self.lowResFrameRate(strength: lowRes.strength)
+            if fps < 30 {
+                let slot = Int(now * fps)
+                if let hold = lowResHold, hold.slot == slot,
+                   hold.image.width == image.width, hold.image.height == image.height { return hold.image }
+                lowResSlot = slot
+            }
+        }
+
         let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         var img = CIImage(cgImage: image)
+        // "Schlechte Verbindung" bursts: hang on the picture of the start, then the transition's
+        // artefacts back to the running picture.
+        for kind in LiveEffectKind.connectionBursts {
+            guard let (e, _) = active[kind], let transition = kind.transition else { continue }
+            var event = e
+            if event.held == nil {
+                event.held = JPEG.copy(image)
+                states[kind]?.event = event
+            }
+            guard let heldImage = event.held, heldImage.width == image.width, heldImage.height == image.height else {
+                // Picture size changed (other source): end the burst cleanly.
+                states[kind]?.event = nil
+                renderers[kind] = nil
+                continue
+            }
+            let renderer = renderers[kind] ?? FreezeTransitionRenderer()
+            renderers[kind] = renderer
+            let elapsed = max(now - event.start, 0)
+            img = renderer.render(transition, from: CIImage(cgImage: heldImage), to: img, rect: rect,
+                                  progress: elapsed / event.duration, elapsed: elapsed, seed: event.seed,
+                                  duration: event.duration, strength: event.strength)
+        }
+        if let lowRes {
+            img = Self.lowResolution(img, rect, height: lowResHeight(lowRes, now: now), strength: lowRes.strength)
+        }
         if vhsOn, let s = settings[.vhs] {
             var burst = 0.0
             var seed = UInt64(now * 30)
@@ -194,6 +357,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             return image
         }
         remember(out, now: now, owned: true)
+        if let lowResSlot { lowResHold = (lowResSlot, out) } else { lowResHold = nil }
         return out
     }
 
@@ -201,6 +365,73 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     /// copied when it is needed: at the start of a fake freeze).
     private func remember(_ image: CGImage, now: Double, owned: Bool) {
         previous = owned ? (now, image) : nil
+    }
+
+    // MARK: Low resolution
+
+    /// Resolution ladder of a video call (picture height in lines).
+    static let lowResLadder: [Double] = [1080, 720, 540, 432, 360, 288, 240, 180, 144, 108]
+
+    /// Height the strength stands for: 720 lines (0 %) … 144 lines (100 %), geometric.
+    static func lowResTargetHeight(strength s: Double) -> Double {
+        720 * pow(144.0 / 720, min(max(s, 0), 1))
+    }
+
+    /// Frame rate the call sends at: 30 (up to 40 %), 20 (up to 75 %), else 15 fps.
+    static func lowResFrameRate(strength s: Double) -> Double {
+        s < 0.4 ? 30 : (s < 0.75 ? 20 : 15)
+    }
+
+    /// Current height: constant, or (fluctuating) a rung of the ladder around the target that
+    /// changes like an adaptive bitrate – sudden drops by one or two rungs, slow climbs back.
+    private func lowResHeight(_ s: LiveEffectSetting, now: Double) -> Double {
+        let target = Self.lowResTargetHeight(strength: s.strength)
+        guard s.fluctuating else { lowResRung = nil; return target }
+        let ladder = Self.lowResLadder
+        let t = ladder.indices.min { abs(ladder[$0] - target) < abs(ladder[$1] - target) } ?? 1
+        let lo = max(t - 2, 0), hi = min(t + 2, ladder.count - 1)
+        guard var rung = lowResRung else {
+            lowResRung = t
+            lowResNextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.5 ... 1.5)
+            return ladder[t]
+        }
+        if now >= lowResNextAt {
+            if Double.random(in: 0 ... 1) < 0.35 || rung <= lo {
+                rung += Double.random(in: 0 ... 1) < 0.4 ? 2 : 1 // congestion: drop
+            } else {
+                rung -= 1 // recovering: one rung better
+            }
+            lowResNextAt = now + Self.meanInterval(s.frequency) * Double.random(in: 0.5 ... 1.5)
+        }
+        rung = min(max(rung, lo), hi)
+        lowResRung = rung
+        return ladder[rung]
+    }
+
+    /// Sent as if the call had turned the resolution down to `height` lines: Lanczos down, a
+    /// little compression (8×8 blocks mixed in weakly, fewer tones, less colour), soft bilinear
+    /// up-scaling with a light blur on top (mushy, not pixelated).
+    static func lowResolution(_ img: CIImage, _ r: CGRect, height: Double, strength s: Double) -> CIImage {
+        let f = min(height / r.height, 1)
+        var small = img
+        if f < 0.98 {
+            small = img.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: f, kCIInputAspectRatioKey: 1])
+        }
+        let e = small.extent
+        small = small.applyingFilter("CIColorControls", parameters: [
+            kCIInputSaturationKey: 1 - 0.3 * s, kCIInputContrastKey: 1 - 0.06 * s, kCIInputBrightnessKey: 0,
+        ])
+        let blocks = small.clampedToExtent()
+            .applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: CIVector(x: e.minX, y: e.minY), kCIInputScaleKey: 8])
+            .cropped(to: e)
+        small = FreezeTransitionRenderer.dissolve(small, blocks, 0.08 + 0.14 * s).cropped(to: e)
+        small = small.applyingFilter("CIColorPosterize", parameters: ["inputLevels": 40 - 22 * s])
+        guard f < 0.98 else { return small.cropped(to: r) }
+        let up = small.clampedToExtent()
+            .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY)
+                .concatenating(CGAffineTransform(scaleX: r.width / e.width, y: r.height / e.height)))
+        return up.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.4 / f])
+            .cropped(to: r)
     }
 
     // MARK: Bad signal
@@ -282,7 +513,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
 // MARK: - Controller (UI state)
 
 /// Settings of the permanent effects for the UI and the menu. Switched off at every start (only
-/// strength and frequency are stored). One per app: the menu commands and the window share it.
+/// strength, frequency and "schwankend" are stored). One per app: the menu commands and the window share it.
 @MainActor
 final class LiveEffectsController: ObservableObject {
     static let shared = LiveEffectsController()
@@ -295,9 +526,14 @@ final class LiveEffectsController: ObservableObject {
             for (kind, s) in settings {
                 UserDefaults.standard.set(s.strength, forKey: Self.key(kind, "strength"))
                 UserDefaults.standard.set(s.frequency, forKey: Self.key(kind, "frequency"))
+                if kind == .lowResolution { UserDefaults.standard.set(s.fluctuating, forKey: Self.key(kind, "fluctuating")) }
             }
         }
     }
+
+    /// Bursts started with "Jetzt auslösen" that are running now (for the notice in the preview).
+    @Published private(set) var firing: Set<LiveEffectKind> = []
+    private var firingToken: [LiveEffectKind: Int] = [:]
 
     private static func key(_ kind: LiveEffectKind, _ name: String) -> String { "liveEffect.\(kind.rawValue).\(name)" }
 
@@ -308,13 +544,17 @@ final class LiveEffectsController: ObservableObject {
             func value(_ name: String) -> Double {
                 min(max(d.object(forKey: Self.key(kind, name)) as? Double ?? 0.5, 0), 1)
             }
-            s[kind] = LiveEffectSetting(enabled: false, strength: value("strength"), frequency: value("frequency"))
+            s[kind] = LiveEffectSetting(enabled: false, strength: value("strength"), frequency: value("frequency"),
+                                        fluctuating: d.bool(forKey: Self.key(kind, "fluctuating")))
         }
         settings = s
         processor.settings = s
     }
 
     var active: [LiveEffectKind] { LiveEffectKind.allCases.filter { settings[$0]?.enabled == true } }
+
+    /// Switched on or running right now (triggered burst): what the notice lists.
+    var shown: [LiveEffectKind] { LiveEffectKind.allCases.filter { settings[$0]?.enabled == true || firing.contains($0) } }
 
     func binding(_ kind: LiveEffectKind) -> Binding<LiveEffectSetting> {
         Binding(get: { self.settings[kind] ?? LiveEffectSetting() }, set: { self.settings[kind] = $0 })
@@ -324,33 +564,57 @@ final class LiveEffectsController: ObservableObject {
         settings[kind, default: LiveEffectSetting()].enabled.toggle()
     }
 
+    /// One burst of a "Schlechte Verbindung" effect now, also when it is not switched on.
+    func trigger(_ kind: LiveEffectKind) {
+        let duration = processor.trigger(kind)
+        guard duration > 0 else { return }
+        firing.insert(kind)
+        let token = (firingToken[kind] ?? 0) + 1
+        firingToken[kind] = token
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(duration + 0.15))
+            guard let self, self.firingToken[kind] == token else { return }
+            self.firing.remove(kind)
+        }
+    }
+
+    /// Everything off, running bursts end at once.
     func allOff() {
         for kind in LiveEffectKind.allCases { settings[kind, default: LiveEffectSetting()].enabled = false }
+        processor.cancelAll()
+        firing = []
+        firingToken = [:]
     }
 }
 
 // MARK: - Views
 
-/// Sidebar section "Effekte": per effect on/off (with shortcut), strength and frequency.
+/// Sidebar section "Effekte": per effect on/off (with shortcut), strength and frequency; the
+/// group "Schlechte Verbindung" folded into a disclosure group.
 struct EffectsSection: View {
     @ObservedObject var effects = LiveEffectsController.shared
+    @AppStorage("liveEffect.connectionGroupExpanded") private var connectionExpanded = false
 
     var body: some View {
-        ForEach(LiveEffectKind.allCases) { kind in
-            let setting = effects.binding(kind)
-            Toggle(isOn: setting.enabled) {
-                HStack {
-                    Label(kind.label, systemImage: kind.systemImage)
-                    Spacer()
-                    Text(kind.shortcutLabel).font(.caption.monospaced()).foregroundStyle(.secondary)
-                }
+        ForEach(LiveEffectKind.classic) { kind in
+            EffectRow(kind: kind)
+        }
+        DisclosureGroup(isExpanded: $connectionExpanded) {
+            EffectRow(kind: .lowResolution)
+            Divider()
+            Text("Ausbrüche: Hänger auf dem aktuellen Bild, dann Artefakte, dann sauber zurück. Zufällig wiederkehrend, wenn eingeschaltet – oder einmal mit „Jetzt auslösen“.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(LiveEffectKind.connectionBursts) { kind in
+                BurstEffectRow(kind: kind)
             }
-            .help("\(kind.summary) Umschalten mit \(kind.shortcutLabel).")
-            if setting.wrappedValue.enabled {
-                Text(kind.summary).font(.caption).foregroundStyle(.secondary)
-                EffectSlider(title: "Stärke", value: setting.strength)
-                EffectSlider(title: "Häufigkeit", value: setting.frequency)
-                    .help(kind.frequencyHelp)
+        } label: {
+            let on = LiveEffectKind.allCases.filter { $0.group == .connection && effects.shown.contains($0) }.count
+            HStack {
+                Label("Schlechte Verbindung", systemImage: "antenna.radiowaves.left.and.right.slash")
+                Spacer()
+                if on > 0 {
+                    Text("\(on) aktiv").font(.caption.weight(.semibold)).foregroundStyle(Color(red: 1, green: 0.2, blue: 0.55))
+                }
             }
         }
         HStack {
@@ -358,8 +622,77 @@ struct EffectsSection: View {
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()
             Button("Alle aus") { effects.allOff() }
-                .disabled(effects.active.isEmpty)
-                .help("Alle Effekte ausschalten – ⌥⌘0")
+                .disabled(effects.shown.isEmpty)
+                .help("Alle Effekte ausschalten und laufende Ausbrüche abbrechen – ⌥⌘0")
+        }
+    }
+}
+
+/// On/off with shortcut; when on: description, strength, frequency (and for "Schlechte Auflösung"
+/// the option "schwankend").
+private struct EffectRow: View {
+    let kind: LiveEffectKind
+    @ObservedObject var effects = LiveEffectsController.shared
+
+    var body: some View {
+        let setting = effects.binding(kind)
+        Toggle(isOn: setting.enabled) {
+            HStack {
+                Label(kind.label, systemImage: kind.systemImage)
+                Spacer()
+                Text(kind.shortcutLabel).font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+        }
+        .help("\(kind.summary) Umschalten mit \(kind.shortcutLabel).")
+        if setting.wrappedValue.enabled {
+            Text(kind.summary).font(.caption).foregroundStyle(.secondary)
+            EffectSlider(title: "Stärke", value: setting.strength)
+                .help(kind == .lowResolution ? "Wie weit die Auflösung heruntergeregelt ist: von etwa 720p (0 %) bis etwa 144p (100 %)." : "")
+            if kind == .lowResolution {
+                Toggle("Schwankend", isOn: setting.fluctuating)
+                    .help("Die Auflösung wechselt in Stufen, wie bei einer adaptiven Bitrate: plötzlich schlechter, langsam wieder besser.")
+                if setting.wrappedValue.fluctuating {
+                    EffectSlider(title: "Häufigkeit", value: setting.frequency)
+                        .help(kind.frequencyHelp)
+                }
+            } else {
+                EffectSlider(title: "Häufigkeit", value: setting.frequency)
+                    .help(kind.frequencyHelp)
+            }
+        }
+    }
+}
+
+/// Burst effect: on/off (random bursts), "Jetzt auslösen"; folded: strength and frequency.
+private struct BurstEffectRow: View {
+    let kind: LiveEffectKind
+    @ObservedObject var effects = LiveEffectsController.shared
+    @State private var expanded = false
+
+    var body: some View {
+        let setting = effects.binding(kind)
+        DisclosureGroup(isExpanded: $expanded) {
+            Text(kind.summary).font(.caption).foregroundStyle(.secondary)
+            EffectSlider(title: "Stärke", value: setting.strength)
+                .help("Wie heftig und wie lang ein Ausbruch ist (0,6 s bei 0 % bis 2,5 s bei 100 %).")
+            EffectSlider(title: "Häufigkeit", value: setting.frequency)
+                .help(kind.frequencyHelp + " Nur wenn der Effekt eingeschaltet ist.")
+        } label: {
+            HStack(spacing: 6) {
+                Toggle(isOn: setting.enabled) {
+                    Label(kind.label, systemImage: kind.systemImage).lineLimit(1)
+                }
+                .help("\(kind.summary) Eingeschaltet: Ausbrüche in zufälligen Abständen.")
+                Spacer(minLength: 4)
+                Button {
+                    effects.trigger(kind)
+                } label: {
+                    Image(systemName: effects.firing.contains(kind) ? "bolt.fill" : "bolt")
+                }
+                .buttonStyle(.borderless)
+                .help("Jetzt auslösen: ein einzelner Ausbruch – \(kind.triggerLabel)")
+                Text(kind.triggerLabel).font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -382,14 +715,27 @@ private struct EffectSlider: View {
     }
 }
 
-/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘4 and ⌥⌘0 (work wherever the sidebar is scrolled).
+/// Menu "Effekte" with the shortcuts ⌥⌘1 … ⌥⌘5, ⌃⌥⌘1 … ⌃⌥⌘6 (jetzt auslösen) and ⌥⌘0
+/// (work wherever the sidebar is scrolled).
 struct EffectsMenuItems: View {
     @ObservedObject var effects = LiveEffectsController.shared
 
     var body: some View {
-        ForEach(LiveEffectKind.allCases) { kind in
+        ForEach(LiveEffectKind.allCases.filter { $0.shortcutKey != nil }) { kind in
             Toggle(kind.label, isOn: effects.binding(kind).enabled)
-                .keyboardShortcut(KeyEquivalent(kind.shortcutKey), modifiers: [.command, .option])
+                .keyboardShortcut(KeyEquivalent(kind.shortcutKey ?? " "), modifiers: [.command, .option])
+        }
+        Divider()
+        Section("Schlechte Verbindung – jetzt auslösen") {
+            ForEach(LiveEffectKind.connectionBursts) { kind in
+                Button("\(kind.label) auslösen") { effects.trigger(kind) }
+                    .keyboardShortcut(KeyEquivalent(kind.triggerKey ?? " "), modifiers: [.command, .option, .control])
+            }
+        }
+        Menu("Schlechte Verbindung – zufällig wiederkehrend") {
+            ForEach(LiveEffectKind.connectionBursts) { kind in
+                Toggle(kind.label, isOn: effects.binding(kind).enabled)
+            }
         }
         Divider()
         Button("Alle Effekte aus") { effects.allOff() }
@@ -397,12 +743,12 @@ struct EffectsMenuItems: View {
     }
 }
 
-/// Unmistakable notice on the preview while an effect is switched on.
+/// Unmistakable notice on the preview while an effect is switched on (or a burst runs).
 struct EffectsBanner: View {
     @ObservedObject var effects = LiveEffectsController.shared
 
     var body: some View {
-        let active = effects.active
+        let active = effects.shown
         if !active.isEmpty {
             PreviewBanner(text: "EFFEKT AKTIV: " + active.map(\.label).joined(separator: ", "),
                           short: active.count == 1 ? "EFFEKT: \(active[0].label)" : "\(active.count) EFFEKTE AKTIV",

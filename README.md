@@ -57,6 +57,18 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
   1–2 s). Sie wirken vor dem Passe-partout (die Balken bleiben sauber), für jede Quelle und auch während eines
   Freeze. Beim Start der App sind alle aus (nur Stärke/Häufigkeit werden gespeichert). Solange einer an ist, zeigt die
   Vorschau oben links einen pinken Hinweis „EFFEKT AKTIV: …“.
+  - **Schlechte Verbindung** (ab 1.6.10, aufklappbare Untergruppe im Bereich „Effekte“): die sechs Übergänge der
+    gleichnamigen Freeze-Gruppe als **Ausbrüche** – Hänger auf dem aktuellen Bild, dann die Artefakte, dann sauber
+    zurück auf Live. Eingeschaltet kommen sie in zufälligen Abständen (Häufigkeit); zusätzlich löst der Blitz-Knopf
+    bzw. das Kürzel sofort einen einzelnen Ausbruch aus, auch wenn der Effekt nicht an ist: **Framedrops** (⌃⌥⌘1),
+    **Neuaufbau zeilenweise** (⌃⌥⌘2), **Neuaufbau in Blöcken** (⌃⌥⌘3), **Unscharf, dann schärfer** (⌃⌥⌘4),
+    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6). Die Stärke bestimmt Heftigkeit und Länge eines
+    Ausbruchs (0,6 s bei 0 % bis 2,5 s bei 100 %). ⌥⌘0 bricht laufende Ausbrüche sofort ab.
+  - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt –
+    weich und matschig, leichte Kompressionsblöcke, weniger Tonwerte und Farbe; Stärke ≈ 720p (0 %) bis ≈ 144p
+    (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Option **Schwankend**: die Auflösung wechselt in Stufen wie bei
+    einer adaptiven Bitrate (plötzlich schlechter, langsam wieder besser), Häufigkeit-Regler.
+    Kontaktbögen unter `docs/effekt-*.png`.
   - **Galerie:** Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
     **Mehrfachauswahl** (ab 1.6.7): ⌘-Klick schaltet einen Freeze in die Auswahl, ⇧-Klick wählt einen Bereich, ⌘A alle
