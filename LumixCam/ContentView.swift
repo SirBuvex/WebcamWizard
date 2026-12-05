@@ -823,8 +823,35 @@ struct OutputFormatControls: View {
 /// Passe-partout on/off, its format and the transition of its bars.
 struct PassepartoutControls: View {
     @EnvironmentObject var model: AppModel
+    /// Text in the fields of the own ratio. Typing changes nothing; ⏎ takes it over, leaving a
+    /// field or Esc puts back the last value taken over.
+    @State private var widthText = ""
+    @State private var heightText = ""
+    @FocusState private var focusedField: CustomField?
+    private enum CustomField { case width, height }
 
     private static let numberFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0 ... 2)).grouping(.never)
+
+    /// Number typed in a field; accepts both decimal comma and point ("2,35" or "2.35").
+    private static func parse(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        return Double(t)
+    }
+
+    /// Puts the last values taken over back into the fields.
+    private func resetCustomFields() {
+        widthText = model.passepartoutCustomWidth.formatted(Self.numberFormat)
+        heightText = model.passepartoutCustomHeight.formatted(Self.numberFormat)
+    }
+
+    /// ⏎: takes over both fields if valid (with the chosen transition), else resets them.
+    private func commitCustomFields() {
+        if let w = Self.parse(widthText), let h = Self.parse(heightText) {
+            model.commitPassepartoutCustom(width: w, height: h)
+        }
+        // Shows the numbers as stored – or the old ones if the input was invalid.
+        resetCustomFields()
+    }
 
     var body: some View {
         Toggle("Passe-partout", isOn: $model.passepartout)
@@ -845,20 +872,29 @@ struct PassepartoutControls: View {
         if model.passepartoutFormat == AppModel.passepartoutCustomKey {
             LabeledContent {
                 HStack(spacing: 4) {
-                    TextField("Breite", value: $model.passepartoutCustomWidth, format: Self.numberFormat)
+                    TextField("Breite", text: $widthText)
+                        .focused($focusedField, equals: .width)
                         .frame(width: 64)
                         .multilineTextAlignment(.trailing)
                     Text(":")
-                    TextField("Höhe", value: $model.passepartoutCustomHeight, format: Self.numberFormat)
+                    TextField("Höhe", text: $heightText)
+                        .focused($focusedField, equals: .height)
                         .frame(width: 64)
                 }
                 .textFieldStyle(.roundedBorder)
                 .labelsHidden()
+                .onSubmit(commitCustomFields)
+                .onExitCommand(perform: resetCustomFields)
+                // Leaving a field without ⏎ discards what was typed.
+                .onChange(of: focusedField) { _, _ in resetCustomFields() }
+                .onAppear(perform: resetCustomFields)
+                .onChange(of: model.passepartoutCustomWidth) { _, _ in resetCustomFields() }
+                .onChange(of: model.passepartoutCustomHeight) { _, _ in resetCustomFields() }
             } label: {
                 Text("Eigenes Passe-partout")
                 Text("Breite : Höhe")
             }
-            .help("Beliebiges positives Verhältnis, z. B. 10:1, 1:8, 32:9 oder 2.76:1. Keine Grenzen wie beim Kameraformat – das Passe-partout ist nur ein Fenster im Bild (mindestens 2 Pixel). Mit ⏎ übernehmen.")
+            .help("Beliebiges positives Verhältnis, z. B. 10:1, 1:8, 32:9 oder 2.76:1. Keine Grenzen wie beim Kameraformat – das Passe-partout ist nur ein Fenster im Bild (mindestens 2 Pixel). Erst ⏎ übernimmt den Wert (mit dem gewählten Übergang); Esc oder Verlassen des Feldes verwirft die Eingabe.")
             if !model.passepartoutCustomValid {
                 Text("Ungültige Eingabe (Breite und Höhe müssen größer als 0 sein) – es bleibt \(model.passepartoutLabel).")
                     .font(.caption)
