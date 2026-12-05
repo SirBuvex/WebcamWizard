@@ -1,0 +1,452 @@
+import CoreGraphics
+import CoreImage
+import Foundation
+
+// MARK: - Transition presets (freeze ↔ live, gallery → camera)
+
+/// Transitions of the output between live and a freeze (back to live and sending a saved freeze).
+/// They work on the raw source frames, before LUT, format crop and passe-partout, so the bars stay
+/// clean and every effect fills exactly the visible picture. All built from Core Image filters
+/// (GPU), rendered by `FreezeTransitionRenderer`.
+enum FreezeTransitionKind: String, CaseIterable, Identifiable {
+    // Raw values are stored in the settings ("freezeTransitionKind"); keep them.
+    case cut, crossfade, dip
+    case swipe, zoomThrough, twirl, pixelate
+    case glitch, flash, shatter, vhsRewind
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .cut: "Sofort (harter Schnitt)"
+        case .crossfade: "Überblenden"
+        case .dip: "Über Schwarz"
+        case .swipe: "Wischen"
+        case .zoomThrough: "Zoom-Durchflug"
+        case .twirl: "Wirbel"
+        case .pixelate: "Pixel-Auflösung"
+        case .glitch: "Glitch"
+        case .flash: "Lichtblitz"
+        case .shatter: "Kacheln"
+        case .vhsRewind: "VHS-Rücklauf"
+        }
+    }
+
+    enum Category: String, CaseIterable { case standard = "", dynamic = "Dynamisch", spectacular = "Spektakulär" }
+
+    var category: Category {
+        switch self {
+        case .cut, .crossfade, .dip: .standard
+        case .swipe, .zoomThrough, .twirl, .pixelate: .dynamic
+        case .glitch, .flash, .shatter, .vhsRewind: .spectacular
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .cut: "Wechselt ohne Übergang."
+        case .crossfade: "Das neue Bild blendet weich über das alte."
+        case .dip: "Abblenden nach Schwarz, dann das neue Bild aufblenden."
+        case .swipe: "Das neue Bild schiebt das alte schnell zur Seite, mit Bewegungsunschärfe."
+        case .zoomThrough: "Fahrt mit Zoom-Unschärfe ins alte Bild hinein, das neue landet aus der Nähe."
+        case .twirl: "Das Bild verdreht sich zu einem Strudel und entwirbelt sich als neues Bild."
+        case .pixelate: "Das Bild zerfällt stufig in immer größere Pixel und baut sich neu auf."
+        case .glitch: "Digitale Störung: Farbkanäle versetzt, Zeilenblöcke springen, altes und neues Bild flackern, dann sauber das neue."
+        case .flash: "Das alte Bild überstrahlt zu einem Weißblitz, aus dem das neue Bild auftaucht."
+        case .shatter: "Das alte Bild zerfällt in Kacheln, die wegfliegen und das neue freilegen."
+        case .vhsRewind: "Wie ein zurückspulendes Videoband: Bild rollt, Störstreifen, blasse Farben, „◀◀“."
+        }
+    }
+}
+
+struct FreezeTransition: Equatable {
+    var kind: FreezeTransitionKind
+    var duration: Double
+    static let durationRange = 0.1 ... 3.0
+}
+
+// MARK: - Renderer
+
+/// Deterministic random numbers (the glitch and the tiles look the same for the same seed).
+struct SplitMix64 {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+    /// 0 ..< 1
+    mutating func unit() -> Double { Double(next() >> 11) / Double(UInt64(1) << 53) }
+    /// -1 ..< 1
+    mutating func signed() -> Double { unit() * 2 - 1 }
+}
+
+/// Builds the Core Image graph of one transition frame. No state apart from a few cached
+/// generator images; use it from one queue (the player queue) only.
+final class FreezeTransitionRenderer {
+    private var osdCache: (height: CGFloat, image: CIImage)?
+
+    /// One frame: `from` and `to` cover `rect` (origin 0,0) exactly; `progress` 0 … 1 (linear),
+    /// `elapsed` seconds since the start (for effects with their own rhythm), `seed` per transition.
+    func render(_ kind: FreezeTransitionKind, from a: CIImage, to b: CIImage, rect: CGRect,
+                progress: Double, elapsed: Double, seed: UInt64) -> CIImage {
+        let p = Self.clamp01(progress)
+        let out: CIImage
+        switch kind {
+        case .cut: out = b
+        case .crossfade: out = Self.dissolve(a, b, Self.smooth(p))
+        case .dip:
+            let black = CIImage(color: .black).cropped(to: rect)
+            let e = Self.smooth(p)
+            out = p < 0.5 ? Self.dissolve(a, black, min(e * 2, 1)) : Self.dissolve(black, b, min(max(e * 2 - 1, 0), 1))
+        case .swipe: out = swipe(a, b, rect, p)
+        case .zoomThrough: out = zoomThrough(a, b, rect, p)
+        case .twirl: out = twirl(a, b, rect, p)
+        case .pixelate: out = pixelate(a, b, rect, p)
+        case .glitch: out = glitch(a, b, rect, p, elapsed: elapsed, seed: seed)
+        case .flash: out = flash(a, b, rect, p)
+        case .shatter: out = shatter(a, b, rect, p, seed: seed)
+        case .vhsRewind: out = vhsRewind(a, b, rect, p, elapsed: elapsed, seed: seed)
+        }
+        return out.cropped(to: rect)
+    }
+
+    // MARK: Dynamic
+
+    /// Push from the right; motion blur follows the speed.
+    private func swipe(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double) -> CIImage {
+        let w = r.width
+        let e = Self.easeInOutCubic(p)
+        let speed = (Self.easeInOutCubic(min(p + 0.01, 1)) - Self.easeInOutCubic(max(p - 0.01, 0))) / 0.02 // 0 … 3
+        let dx = w * e
+        let shiftedA = a.transformed(by: CGAffineTransform(translationX: -dx, y: 0))
+        let shiftedB = b.transformed(by: CGAffineTransform(translationX: w - dx, y: 0))
+        var out = shiftedB.composited(over: shiftedA).cropped(to: r)
+        let radius = min(speed / 3, 1) * 70 * w / 1920
+        if radius > 0.5 {
+            out = out.clampedToExtent().applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: radius, kCIInputAngleKey: 0])
+                .cropped(to: r)
+        }
+        return out
+    }
+
+    /// Accelerating zoom into the old picture with zoom blur; the new one lands decelerating.
+    private func zoomThrough(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double) -> CIImage {
+        let scale = r.width / 1920
+        func zoomed(_ img: CIImage, _ s: Double, blur: Double) -> CIImage {
+            var z = img.clampedToExtent().transformed(by: Self.scaleAbout(r, s))
+            if blur > 0.5 {
+                z = z.applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: CIVector(x: r.midX, y: r.midY), kCIInputAmountKey: blur])
+            }
+            return z.cropped(to: r)
+        }
+        let qa = Self.clamp01(p / 0.58), qb = Self.clamp01((p - 0.42) / 0.58)
+        let ea = qa * qa * qa, eb = pow(1 - qb, 3)
+        let outA = p < 0.58 ? zoomed(a, 1 + 3.5 * ea, blur: 55 * ea * scale) : nil
+        let inB = p > 0.42 ? zoomed(b, 1 + 1.8 * eb, blur: 45 * eb * scale) : nil
+        switch (outA, inB) {
+        case let (x?, y?): return Self.dissolve(x, y, Self.smoothstep(0.42, 0.58, p))
+        case let (x?, nil): return x
+        case let (nil, y?): return y
+        default: return b
+        }
+    }
+
+    /// Twirl in, swap at the peak, twirl out.
+    private func twirl(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double) -> CIImage {
+        let tri = sin(.pi * p)
+        let mix = Self.dissolve(a, b, Self.smoothstep(0.38, 0.62, p))
+        let radius = hypot(r.width, r.height) / 2 * (0.2 + 0.8 * tri)
+        let angle = pow(tri, 1.4) * 3.2 * .pi
+        guard angle > 0.01 else { return mix }
+        return mix.clampedToExtent()
+            .transformed(by: Self.scaleAbout(r, 1 + 0.12 * tri))
+            .applyingFilter("CITwirlDistortion", parameters: [
+                kCIInputCenterKey: CIVector(x: r.midX, y: r.midY), kCIInputRadiusKey: radius, kCIInputAngleKey: angle,
+            ])
+            .cropped(to: r)
+    }
+
+    /// Stepped pixelation up to coarse blocks and back down.
+    private func pixelate(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double) -> CIImage {
+        let tri = 1 - abs(2 * p - 1)
+        let e = Self.smooth(tri)
+        let steps = 7.0
+        let k = (e * steps).rounded()
+        let block = pow(max(r.width / 16, 2), k / steps)
+        let mix = Self.dissolve(a, b, Self.smoothstep(0.44, 0.56, p))
+        guard block > 1.5 else { return mix }
+        return mix.clampedToExtent()
+            .applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: CIVector(x: r.midX, y: r.midY), kCIInputScaleKey: block])
+            .cropped(to: r)
+    }
+
+    // MARK: Spectacular
+
+    /// Digital glitch: changes 24 times a second (seeded), stutters between both pictures,
+    /// shifted line blocks, RGB split, scanlines and noise; fades to the clean new picture.
+    private func glitch(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double, elapsed: Double, seed: UInt64) -> CIImage {
+        let w = r.width, h = r.height
+        let step = UInt64(max(elapsed, 0) * 24)
+        var rng = SplitMix64(seed: seed ^ (step &* 0xD6E8_FEB8_6659_FD93))
+        let attack = Self.smoothstep(0, 0.1, p), release = 1 - Self.smoothstep(0.72, 1, p)
+        let env = attack * release * (0.5 + 0.5 * rng.unit())
+        let showB = p > 0.84 || (p > 0.08 && rng.unit() < Self.smoothstep(0.12, 0.78, p))
+        let base = showB ? b : a, other = showB ? a : b
+        guard env > 0.02 else { return p < 0.5 ? a : b }
+
+        // Whole frame jitter.
+        var out = base.clampedToExtent().transformed(by: CGAffineTransform(translationX: rng.signed() * w * 0.012 * env, y: 0)).cropped(to: r)
+
+        // Shifted blocks, some from the other picture, some inverted or channel-tinted.
+        let bands = 2 + Int(Double(10) * env * rng.unit())
+        for _ in 0 ..< bands {
+            let bh = h * (0.008 + 0.14 * rng.unit() * rng.unit())
+            let y = rng.unit() * (h - bh)
+            let dx = rng.signed() * w * 0.2 * env
+            let source = rng.unit() < 0.35 ? other : base
+            var band = source.clampedToExtent().transformed(by: CGAffineTransform(translationX: dx, y: 0))
+                .cropped(to: CGRect(x: 0, y: y, width: w, height: bh))
+            let fx = rng.unit()
+            if fx < 0.1 * env {
+                band = band.applyingFilter("CIColorInvert")
+            } else if fx < 0.3 * env {
+                band = Self.channels(band, r: rng.unit() < 0.5 ? 1 : 0, g: 1, b: rng.unit() < 0.5 ? 1 : 0)
+            }
+            out = band.composited(over: out)
+        }
+
+        // RGB split.
+        let off = w * (0.004 + 0.025 * env * (0.4 + 0.6 * rng.unit()))
+        out = Self.rgbSplit(out, r, dx: off, dy: h * 0.006 * env * rng.signed())
+
+        // Scanlines and noise.
+        out = Self.scanlines(r, alpha: 0.28 * env).composited(over: out)
+        out = Self.noise(r, alpha: 0.2 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 540))
+            .composited(over: out)
+        return out.cropped(to: r)
+    }
+
+    /// Overexpose into white, the new picture emerges from the flash.
+    private func flash(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double) -> CIImage {
+        let white = CIImage(color: .white).cropped(to: r)
+        if p < 0.3 {
+            let q = p / 0.3
+            let hot = a.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 3 * q * q])
+            return Self.dissolve(hot, white, q * q * q)
+        }
+        if p < 0.38 { return white }
+        let q = (p - 0.38) / 0.62
+        let hot = b.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 2.2 * pow(1 - q, 2)])
+        return Self.dissolve(white, hot, 1 - pow(1 - q, 2.5))
+    }
+
+    /// The old picture breaks into tiles that fly towards the viewer and away, revealing the new one.
+    private func shatter(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double, seed: UInt64) -> CIImage {
+        let w = r.width, h = r.height
+        let cols = 8, rows = max(2, Int((8 * h / w).rounded()))
+        let tw = w / CGFloat(cols), th = h / CGFloat(rows)
+        var rng = SplitMix64(seed: seed)
+        // New picture settles from a slight zoom and darkening.
+        var out = b.clampedToExtent().transformed(by: Self.scaleAbout(r, 1 + 0.06 * (1 - p))).cropped(to: r)
+            .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -1.2 * pow(1 - p, 2)])
+        let travel = 0.6
+        for j in 0 ..< rows {
+            for i in 0 ..< cols {
+                let tile = CGRect(x: CGFloat(i) * tw, y: CGFloat(j) * th, width: tw, height: th)
+                // Tiles near the centre go first.
+                let dist = hypot((tile.midX - r.midX) / w, (tile.midY - r.midY) / h) / 0.71
+                let delay = (1 - travel) * (0.55 * dist + 0.45 * rng.unit())
+                let jx = rng.signed(), jy = rng.signed(), spin = rng.signed(), far = rng.unit()
+                let t = Self.clamp01((p - delay) / travel)
+                if t >= 1 { continue }
+                var piece = a.cropped(to: tile)
+                if t > 0 {
+                    let e = t * t
+                    var dir = CGVector(dx: tile.midX - r.midX + jx * tw, dy: tile.midY - r.midY + jy * th)
+                    let len = max(hypot(dir.dx, dir.dy), 1)
+                    dir = CGVector(dx: dir.dx / len, dy: dir.dy / len)
+                    let move = e * w * (0.5 + 0.7 * far)
+                    let transform = CGAffineTransform(translationX: -tile.midX, y: -tile.midY)
+                        .concatenating(CGAffineTransform(rotationAngle: e * spin * 2.4))
+                        .concatenating(CGAffineTransform(scaleX: 1 + 0.9 * e, y: 1 + 0.9 * e))
+                        .concatenating(CGAffineTransform(translationX: tile.midX + dir.dx * move,
+                                                         y: tile.midY + dir.dy * move - e * h * 0.35))
+                    piece = piece.transformed(by: transform)
+                    let alpha = 1 - Self.smoothstep(0.55, 1, t)
+                    if alpha < 0.999 {
+                        piece = piece.applyingFilter("CIColorMatrix", parameters: [
+                            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: alpha), // works on unpremultiplied colour
+                        ])
+                    }
+                }
+                out = piece.composited(over: out)
+            }
+        }
+        return out
+    }
+
+    /// Video tape rewinding: the picture rolls once, pale smeared colours, tracking noise bars,
+    /// blinking "◀◀" in the corner; the new picture appears during the roll.
+    private func vhsRewind(_ a: CIImage, _ b: CIImage, _ r: CGRect, _ p: Double, elapsed: Double, seed: UInt64) -> CIImage {
+        let w = r.width, h = r.height
+        let env = pow(sin(.pi * p), 0.6)
+        let base = Self.dissolve(a, b, Self.smoothstep(0.45, 0.55, p))
+        // Vertical roll with a black blanking bar at the seam.
+        let roll = h * Self.easeInOutCubic(p)
+        var img = base.transformed(by: CGAffineTransform(translationX: 0, y: -roll))
+            .composited(over: base.transformed(by: CGAffineTransform(translationX: 0, y: h - roll)))
+        let barHeight = h * 0.05 * env
+        let bar = CIImage(color: .black).cropped(to: CGRect(x: 0, y: h - roll - barHeight / 2, width: w, height: barHeight))
+        img = bar.composited(over: img).cropped(to: r)
+        // Pale, slightly bright, smeared sideways, chroma bleed.
+        img = img.applyingFilter("CIColorControls", parameters: [
+            kCIInputSaturationKey: 1 - 0.6 * env, kCIInputContrastKey: 1 + 0.12 * env, kCIInputBrightnessKey: 0.04 * env,
+        ])
+        let smear = 14 * env * w / 1920
+        if smear > 0.5 {
+            img = img.clampedToExtent().applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: smear, kCIInputAngleKey: 0]).cropped(to: r)
+        }
+        img = Self.rgbSplit(img, r, dx: w * 0.007 * env, dy: 0)
+        // Tracking bars running up fast: shifted picture plus white snow.
+        var rng = SplitMix64(seed: seed ^ UInt64(max(elapsed, 0) * 30))
+        for k in 0 ..< 2 {
+            let bh = h * (k == 0 ? 0.09 : 0.05)
+            let y = (elapsed * (k == 0 ? 1.6 : 2.3) + Double(k) * 0.47).truncatingRemainder(dividingBy: 1) * (h + bh) - bh
+            let band = CGRect(x: 0, y: y, width: w, height: bh)
+            let shifted = img.clampedToExtent().transformed(by: CGAffineTransform(translationX: w * 0.05 * env * (0.5 + rng.unit()), y: 0))
+                .cropped(to: band)
+            img = shifted.composited(over: img)
+            let snow = Self.snow(r, density: 0.3, brightness: 0.9 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 360))
+                .cropped(to: band)
+            img = snow.applyingFilter("CILightenBlendMode", parameters: [kCIInputBackgroundImageKey: img]).cropped(to: r)
+        }
+        // Light snow everywhere, scanlines.
+        let fullSnow = Self.snow(r, density: 0.025, brightness: 0.55 * env, offset: CGPoint(x: rng.unit() * 4000, y: rng.unit() * 4000), grain: max(1, h / 540))
+        img = fullSnow.applyingFilter("CILightenBlendMode", parameters: [kCIInputBackgroundImageKey: img])
+        img = Self.scanlines(r, alpha: 0.22 * env).composited(over: img)
+        // On-screen "◀◀", blinking.
+        if env > 0.25, Int(elapsed * 3) % 2 == 0 {
+            let osd = osdImage(height: h * 0.075)
+            img = osd.transformed(by: CGAffineTransform(translationX: w * 0.05, y: h * 0.9 - osd.extent.height)).composited(over: img)
+        }
+        return img.cropped(to: r)
+    }
+
+    private func osdImage(height: CGFloat) -> CIImage {
+        if let c = osdCache, c.height == height { return c.image }
+        let text = CIFilter(name: "CITextImageGenerator", parameters: [
+            "inputText": "◀◀ REW", "inputFontName": "Menlo-Bold", "inputFontSize": height, "inputScaleFactor": 1.0,
+        ])?.outputImage ?? CIImage.empty()
+        // White with a soft dark shadow, whatever colour the generator uses.
+        let zero = CIVector(x: 0, y: 0, z: 0, w: 0)
+        let white = text.applyingFilter("CIColorMatrix", parameters: [ // unpremultiplied: rgb 1, alpha kept
+            "inputRVector": zero, "inputGVector": zero, "inputBVector": zero,
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1), "inputBiasVector": CIVector(x: 1, y: 1, z: 1, w: 0),
+        ])
+        let shadow = text.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.6),
+        ]).transformed(by: CGAffineTransform(translationX: height * 0.06, y: -height * 0.06))
+        let image = white.composited(over: shadow)
+        let moved = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+        osdCache = (height, moved)
+        return moved
+    }
+
+    // MARK: Building blocks
+
+    static func clamp01(_ x: Double) -> Double { min(max(x, 0), 1) }
+    static func smooth(_ x: Double) -> Double { let t = clamp01(x); return t * t * (3 - 2 * t) }
+    static func smoothstep(_ e0: Double, _ e1: Double, _ x: Double) -> Double { smooth((x - e0) / (e1 - e0)) }
+    static func easeInOutCubic(_ x: Double) -> Double {
+        let t = clamp01(x)
+        return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+    }
+
+    static func dissolve(_ a: CIImage, _ b: CIImage, _ t: Double) -> CIImage {
+        if t <= 0 { return a }
+        if t >= 1 { return b }
+        return a.applyingFilter("CIDissolveTransition", parameters: [kCIInputTargetImageKey: b, kCIInputTimeKey: t])
+    }
+
+    static func scaleAbout(_ r: CGRect, _ s: Double) -> CGAffineTransform {
+        CGAffineTransform(translationX: -r.midX, y: -r.midY)
+            .concatenating(CGAffineTransform(scaleX: s, y: s))
+            .concatenating(CGAffineTransform(translationX: r.midX, y: r.midY))
+    }
+
+    /// Keeps the chosen channels (1 or 0 each), alpha unchanged.
+    static func channels(_ img: CIImage, r: Double, g: Double, b: Double) -> CIImage {
+        img.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: r, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: g, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: b, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+        ])
+    }
+
+    /// Red moved by (dx, dy), blue by the opposite, green stays. Each channel as an opaque image,
+    /// joined with "maximum" (no alpha tricks: every pixel keeps alpha 1).
+    static func rgbSplit(_ img: CIImage, _ r: CGRect, dx: CGFloat, dy: CGFloat) -> CIImage {
+        guard abs(dx) > 0.3 || abs(dy) > 0.3 else { return img }
+        let c = img.clampedToExtent()
+        let red = channels(c, r: 1, g: 0, b: 0).transformed(by: CGAffineTransform(translationX: dx, y: dy))
+        let green = channels(c, r: 0, g: 1, b: 0)
+        let blue = channels(c, r: 0, g: 0, b: 1).transformed(by: CGAffineTransform(translationX: -dx, y: -dy))
+        return red.applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: green])
+            .applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: blue])
+            .cropped(to: r)
+    }
+
+    /// Dark horizontal lines every few pixels.
+    static func scanlines(_ r: CGRect, alpha: Double) -> CIImage {
+        guard alpha > 0.005 else { return CIImage.empty() }
+        let width = max(1, r.height / 540)
+        let stripes = CIFilter(name: "CIStripesGenerator", parameters: [
+            "inputCenter": CIVector(x: 0, y: 0), "inputColor0": CIColor(red: 0, green: 0, blue: 0, alpha: alpha),
+            "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 0), "inputWidth": width, "inputSharpness": 1,
+        ])?.outputImage ?? CIImage.empty()
+        return stripes.transformed(by: CGAffineTransform(rotationAngle: .pi / 2)).cropped(to: r)
+    }
+
+    /// Uniform random values in r, g, b with alpha 1 (the generator's alpha is random too, and
+    /// colour filters work on unpremultiplied values).
+    private static let randomField: CIImage = {
+        let random = CIFilter(name: "CIRandomGenerator")?.outputImage ?? CIImage.empty()
+        return random.settingAlphaOne(in: CGRect(x: -1e5, y: -1e5, width: 2e5, height: 2e5))
+    }()
+
+    /// Grey noise to lay over (premultiplied, coverage `alpha`).
+    static func noise(_ r: CGRect, alpha: Double, offset: CGPoint, grain: CGFloat) -> CIImage {
+        guard alpha > 0.005 else { return CIImage.empty() }
+        let random = randomField
+        let grey = CIVector(x: 1, y: 0, z: 0, w: 0) // unpremultiplied: grey value, coverage via alpha
+        return random.transformed(by: CGAffineTransform(translationX: offset.x, y: offset.y))
+            .samplingNearest()
+            .transformed(by: CGAffineTransform(scaleX: grain, y: grain))
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": grey, "inputGVector": grey, "inputBVector": grey,
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: alpha),
+            ])
+            .cropped(to: r)
+    }
+
+    /// Sparse white specks on opaque black, to join with "lighten".
+    /// `density`: share of lit specks, `brightness`: their brightness.
+    static func snow(_ r: CGRect, density: Double, brightness: Double, offset: CGPoint, grain: CGFloat) -> CIImage {
+        guard density > 0.001, brightness > 0.01 else { return CIImage(color: .black).cropped(to: r) }
+        let random = randomField
+        let k = brightness / density, cut = -(1 - density) * k
+        let v = CIVector(x: k, y: 0, z: 0, w: 0)
+        return random.transformed(by: CGAffineTransform(translationX: offset.x, y: offset.y))
+            .samplingNearest()
+            .transformed(by: CGAffineTransform(scaleX: grain, y: grain))
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": v, "inputGVector": v, "inputBVector": v, "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: cut, y: cut, z: cut, w: 1),
+            ])
+            .applyingFilter("CIColorClamp")
+            .cropped(to: r)
+    }
+}
