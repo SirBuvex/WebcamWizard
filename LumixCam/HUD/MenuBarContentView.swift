@@ -27,6 +27,10 @@ struct MenuBarContentView: View {
                     hud.toggle(model: model)
                 }
                 .help("Schwebendes Bedienfeld (HUD) über allen Fenstern, auch über Discord/Zoom im Vollbild")
+                MenuRowButton("Schwebende Steuerung zurücksetzen", systemImage: "arrow.up.right.square") {
+                    hud.resetPosition(model: model)
+                }
+                .help("Setzt die schwebende Steuerung oben rechts auf den Bildschirm und zeigt sie")
                 MenuRowButton("WebcamWizard öffnen", systemImage: "macwindow") {
                     MainWindowOpener.open(openWindow: openWindow)
                 }
