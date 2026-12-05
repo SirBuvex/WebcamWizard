@@ -15,7 +15,8 @@ enum DatamoshStyle: String, CaseIterable, Identifiable {
     /// Keyframe dropped and every delta frame decoded several times ("duplicate delta frames",
     /// overdelta): the motion is applied again and again, pixels flow on and bloom.
     case smear
-    /// Keyframe dropped plus packet loss: runs of macroblocks with garbage vectors and colour drift.
+    /// Keyframe dropped plus packet loss (since 1.7.14 a continuous loss process: bursts, slices,
+    /// frozen or misplaced blocks, colour errors, damaged keyframes, stalls).
     case blocks
     /// Brightness decodes correctly, the colour residue lands on the wrong reference: colours trail.
     case chroma
@@ -34,7 +35,7 @@ enum DatamoshStyle: String, CaseIterable, Identifiable {
         switch self {
         case .classic: "Der Keyframe fehlt: die Bewegungsdaten des Livebilds schieben die Pixel des hängenden Bilds in Makroblöcken weiter, Änderungen malen darüber – bis ein Keyframe alles ersetzt."
         case .smear: "Wie Klassisch, aber jeder Delta-Frame wird mehrmals dekodiert: die Bewegung wird immer wieder angewendet, Pixel fließen weiter und blühen auf (Motion-Smear)."
-        case .blocks: "Wie Klassisch, dazu gehen Pakete verloren: Läufe von Makroblöcken landen an falscher Stelle, mit leichter Farbdrift."
+        case .blocks: "Wie Klassisch, dazu gehen laufend Pakete verloren, oft mehrere am Stück: Makroblöcke frieren ein oder landen an falscher Stelle, Farben kippen, das Bild stockt. Die Fehler bleiben bis zum nächsten Keyframe – und auch der kann beschädigt ankommen."
         case .chroma: "Die Helligkeit stimmt schon, aber die Farben hängen am alten Bild und ziehen bunte Schlieren hinter der Bewegung her."
         }
     }
@@ -56,6 +57,14 @@ struct DatamoshOptions: Equatable {
     var bitrate = 0.5
     /// "Paketverlust": how much is lost, 0 … 1.
     var corrupt = 0.4
+    /// Since 1.7.14 ("Paketverlust"): clustering of the losses 0 … 1, whole slices instead of
+    /// block runs, share of garbage vectors (the rest freeze) 0 … 1, colour errors 0 … 1, and
+    /// damaged keyframes (the first two keyframes arrive incomplete, the third is clean).
+    var lossBurst = 0.5
+    var lossSlices = false
+    var lossVectors = 0.5
+    var lossColor = 0.3
+    var lossKeyframes = true
 
     static let styleKey = "datamosh.style"
     static let smearKey = "datamosh.smearStrength"
@@ -63,6 +72,13 @@ struct DatamoshOptions: Equatable {
     static let duplicatesKey = "datamosh.duplicates"
     static let bitrateKey = "datamosh.bitrate"
     static let corruptKey = "datamosh.corrupt"
+    static let lossBurstKey = "datamosh.lossBurst"
+    static let lossSlicesKey = "datamosh.lossSlices"
+    static let lossVectorsKey = "datamosh.lossVectors"
+    static let lossColorKey = "datamosh.lossColor"
+    static let lossKeyframesKey = "datamosh.lossKeyframes"
+    /// Damaged keyframes: keyframes until the clean one (the clean one included).
+    static let damagedKeyframes = 2
     static let smearDurationRange = 0.5 ... 5.0
     static let smearDurationDefault = 1.6
     static let duplicatesRange = 1 ... 20
@@ -79,8 +95,23 @@ struct DatamoshOptions: Equatable {
             duplicates: min(max(d.object(forKey: duplicatesKey) as? Int ?? (1 + Int((smear * 8).rounded())),
                                 duplicatesRange.lowerBound), duplicatesRange.upperBound),
             bitrate: unit(bitrateKey, 0.5),
-            corrupt: unit(corruptKey, 0.4))
+            corrupt: unit(corruptKey, 0.4),
+            lossBurst: unit(lossBurstKey, 0.5),
+            lossSlices: d.bool(forKey: lossSlicesKey),
+            lossVectors: unit(lossVectorsKey, 0.5),
+            lossColor: unit(lossColorKey, 0.3),
+            lossKeyframes: d.object(forKey: lossKeyframesKey) as? Bool ?? true)
     }
+
+    /// Damaged keyframes are on (only "Paketverlust").
+    var damagesKeyframes: Bool { style == .blocks && lossKeyframes }
+
+    /// Seconds from the end of the hang to the clean keyframe: the Mosh-Dauer, with damaged
+    /// keyframes once per keyframe (two damaged ones every Mosh-Dauer, then the clean one).
+    var moshLength: Double { smearDuration * Double(damagesKeyframes ? Self.damagedKeyframes + 1 : 1) }
+
+    /// Share of the slices a damaged keyframe loses.
+    var keyframeLoss: Double { 0.2 + 0.6 * corrupt }
 
     /// Residual quantiser step for a bitrate: 3 (high) … 33 (very low).
     static func quantizer(bitrate b: Double) -> Int { 3 + Int((30 * pow(1 - min(max(b, 0), 1), 1.5)).rounded()) }
@@ -92,8 +123,12 @@ struct DatamoshOptions: Equatable {
         switch style {
         case .smear: p.speed = 1 + duplicates
         case .blocks:
-            p.corruptRate = 0.08 + 0.4 * corrupt
-            p.corruptAmount = 0.03 + 0.2 * corrupt
+            // Stronger burst: a little more loss on top.
+            p.loss = min(corrupt + 0.15 * s * (1 - corrupt), 1)
+            p.lossBurst = lossBurst
+            p.lossSlices = lossSlices
+            p.lossVectors = lossVectors
+            p.lossColor = lossColor
         default: break
         }
         // A stronger burst: a little lower bitrate on top.

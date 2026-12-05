@@ -401,8 +401,12 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             return KeyframeLossRun.duration(strength: strength, skipped: skippedKeyframes, random: rng.unit())
         }
         let d = burstDuration(kind, strength: strength, random: rng.unit())
-        // Datamosh on the codec emulation: its Mosh-Dauer (after the hang) decides the length.
-        if kind == .connDatamosh, datamosh.style.usesCodec { return max(d, (datamosh.smearDuration + 0.25) / 0.62) }
+        // Datamosh on the codec emulation: hang + Mosh-Dauer decide the length, and the burst ends
+        // with the clean keyframe (since 1.7.14; before, it could run on clean for over a second).
+        if kind == .connDatamosh, datamosh.style.usesCodec {
+            let hang = FreezeTransitionRenderer.connectionHang(seed: seed, strength: strength)
+            return datamosh.moshLength / (0.95 - hang)
+        }
         return d
     }
 
