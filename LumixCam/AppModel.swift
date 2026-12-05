@@ -128,12 +128,13 @@ final class AppModel: ObservableObject {
 
     /// Key of the own passe-partout ratio in `passepartoutFormat` ("Eigenes …").
     static let passepartoutCustomKey = "passepartoutCustom"
-    /// Own passe-partout ratio as entered (any positive ratio, no camera limits).
-    @Published var passepartoutCustomWidth: Double {
-        didSet { UserDefaults.standard.set(passepartoutCustomWidth, forKey: "passepartoutCustomWidth"); acceptPassepartoutCustom() }
+    /// Own passe-partout ratio as last taken over with ⏎ (any positive ratio, no camera limits).
+    /// Typing in the fields changes nothing; only `commitPassepartoutCustom` sets these.
+    @Published private(set) var passepartoutCustomWidth: Double {
+        didSet { UserDefaults.standard.set(passepartoutCustomWidth, forKey: "passepartoutCustomWidth") }
     }
-    @Published var passepartoutCustomHeight: Double {
-        didSet { UserDefaults.standard.set(passepartoutCustomHeight, forKey: "passepartoutCustomHeight"); acceptPassepartoutCustom() }
+    @Published private(set) var passepartoutCustomHeight: Double {
+        didSet { UserDefaults.standard.set(passepartoutCustomHeight, forKey: "passepartoutCustomHeight") }
     }
     /// Last valid own ratio (kept while the input is invalid).
     @Published private(set) var passepartoutCustomAspect: Double {
@@ -147,10 +148,15 @@ final class AppModel: ObservableObject {
     }
     /// The entered own ratio is valid.
     var passepartoutCustomValid: Bool { Self.validRatio(passepartoutCustomWidth, passepartoutCustomHeight) != nil }
-    private func acceptPassepartoutCustom() {
-        if let r = Self.validRatio(passepartoutCustomWidth, passepartoutCustomHeight), r != passepartoutCustomAspect {
-            passepartoutCustomAspect = r
-        }
+    /// Takes over an own ratio entered in the fields (on ⏎): both numbers at once, so the bars
+    /// move only once, with the chosen transition. Invalid input changes nothing (returns false).
+    @discardableResult
+    func commitPassepartoutCustom(width: Double, height: Double) -> Bool {
+        guard let r = Self.validRatio(width, height) else { return false }
+        passepartoutCustomWidth = width
+        passepartoutCustomHeight = height
+        if r != passepartoutCustomAspect { passepartoutCustomAspect = r }
+        return true
     }
     /// Cameras a video app still streams from with an older setting (format or crop/bars); they
     /// keep it until the app closes them.
