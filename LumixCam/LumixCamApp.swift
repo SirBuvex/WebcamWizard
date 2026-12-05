@@ -26,6 +26,9 @@ struct LumixCamApp: App {
                         .labelsHidden()
                 }
             }
+            CommandMenu("Effekte") {
+                EffectsMenuItems()
+            }
             CommandGroup(before: .windowList) {
                 GlassTuningMenuButton()
                 Divider()
