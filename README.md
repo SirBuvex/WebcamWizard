@@ -203,6 +203,15 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Auflösung wechselt in Stufen wie bei einer adaptiven Bitrate (plötzlich schlechter, langsam wieder besser),
     Häufigkeit-Regler. Kontaktbögen: `docs/schlechte-aufloesung-jpeg.png`, `docs/aufloesung-einschalten.png`,
     `docs/erholung-ausschalten.png`.
+    **Ab 1.7.13** läuft der eingeschwungene Zustand (nach dem Einbruch) statt mit JPEG je Bild auf der
+    Encoder-Emulation von „Niedrige Bitrate“ (`LowBitrateCodec`): feste Arbeitshöhe der Stufe, Bitrate dazu
+    ≈ 800 kbit/s · (Höhe/720)^1,6 (720p ≈ 800, 360p ≈ 260, 144p ≈ 60 kbit/s; Stärke senkt sie um bis zu 20 %, die
+    Pumpen auf 55 %, bei 20/15 fps bekommen die Bilder die Bits von 30 fps). Damit Schlieren hinter Bewegungen,
+    stehenbleibende Flächen und Keyframe-Pumpen statt von Bild zu Bild flimmernder JPEG-Blöcke; ein Stufenwechsel
+    (schwankend) ist ein Keyframe. Stufen, Bildrate, Hänger, Einbruch beim Einschalten und Erholung beim
+    Ausschalten (beide weiter über `CallStream`/JPEG), Stärke, Häufigkeit und Schlüssel bleiben; ⌥⌘0 sofort sauber.
+    Gemessen (1080p, eingeschwungen): 0 % Mittel 11,1 / p95 14,4 ms, 50 % 8,6 / 11,0 ms, 85 % 7,5 / 8,8 ms
+    (vorher 9,9 / 14,3, 5,9 / 8,0, 6,6 / 8,6 ms). Vorher/nachher: `docs/aufloesung-bitrate.png`.
     Kontaktbögen unter `docs/effekt-*.png`.
   - **Extremer FPS-Drop** (⌥⌘6, ab 1.7.8; Ausbruch **Kurzer FPS-Drop** ⌃⌥⌘8): dauernd nur wenige Bilder pro
     Sekunde, unregelmäßig (Stärke: ≈ 15 fps bei 0 % bis ≈ 3 fps bei 100 %, ab und zu fällt ein Bild aus), dazu

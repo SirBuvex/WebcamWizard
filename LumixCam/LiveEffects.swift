@@ -242,6 +242,8 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
     private var lowResLastHeight = CallCodec.full
     private var lowResNextDrop = 0.0, lowResDropUntil = 0.0
     private var lowResNextPump = 0.0, lowResPumpUntil = 0.0
+    /// "Schlechte Auflösung" (steady, after the breakdown): the encoder emulation at the rung.
+    private var lowResCodec: LowBitrateCodec?
     /// "Verbindung bricht ein" dauerhaft: the breakdown (intro), then stretches of an unstable
     /// connection one after the other, after switching off the recovery.
     private struct Permanent {
@@ -381,6 +383,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             held = nil
             lowResRung = nil
             lowResHold = nil
+            lowResCodec = nil
         }
     }
 
@@ -559,6 +562,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             lowResLastHeight = CallCodec.full
             lowResNextDrop = 0
             lowResNextPump = 0
+            lowResCodec = nil
         }
         let kbps = bitrate(settings[.lowBitrate] ?? LiveEffectSetting(), dip: active[.connBitrateDip]?.0, now: now)
         guard vhsOn || lowRes != nil || lowResRamp != nil || permanent != nil || keyframePermanent != nil || kbps != nil || !active.isEmpty else {
@@ -639,6 +643,7 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
             }
             img = run.frame(img, rect, elapsed: max(now - e.start, 0))
         }
+        if lowRes == nil || lowResRamp != nil { lowResCodec = nil }
         if let ramp = lowResRamp {
             img = ramp.stream.frame(img, rect, t: max(now - ramp.start, 0))
             lowResLastHeight = ramp.stream.lastHeight
@@ -649,9 +654,14 @@ final class LiveEffectsProcessor: @unchecked Sendable { // all state behind `loc
                 if lowResNextPump > 0 { lowResPumpUntil = now + Double(Int.random(in: 5 ... 10)) / 30 }
                 lowResNextPump = now + Double.random(in: 1 ... 3)
             }
-            let q = CallCodec.quality(height: h) - 0.02 * lowRes.strength + Double.random(in: -0.04 ... 0.04)
-                - (now < lowResPumpUntil ? 0.08 : 0)
-            img = Self.lowResolution(img, rect, height: h, strength: lowRes.strength, quality: min(max(q, 0.05), 0.9))
+            // Since 1.7.13 on the encoder emulation (was: JPEG per frame): fixed height of the rung,
+            // the bitrate a call sends there; it flickers a little and dips with the pumps. The
+            // reduced frame rate gets the bits of 30 fps (the codec counts per frame).
+            let fps = Self.lowResFrameRate(strength: lowRes.strength)
+            let kbps = LowBitrateCodec.kbps(height: h) * (1 - 0.2 * lowRes.strength) * (30 / fps)
+                * Double.random(in: 0.92 ... 1.08) * (now < lowResPumpUntil ? 0.55 : 1)
+            if lowResCodec?.rect != rect { lowResCodec = LowBitrateCodec(rect: rect, seed: seedSource()) }
+            if let codec = lowResCodec { img = codec.frame(img, kbps: kbps, now: now, height: Int(h.rounded())) }
             lowResLastHeight = h
         }
         if vhsOn, let s = settings[.vhs] {
