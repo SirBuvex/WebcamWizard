@@ -6,8 +6,10 @@ import SwiftUI
 /// Status line and Freeze button live in their own footer below it, so they can never cover
 /// the picture, each other or the log underneath – whatever the window size.
 struct PreviewLayout<Picture: View, Banner: View, Inset: View, Action: View>: View {
-    /// Cyan frame around the picture area while a freeze is being sent.
+    /// Orange frame around the picture area while a freeze is being sent.
     var frozen = false
+    /// Color of that frame (cyan while the alignment aid shows live instead of the freeze).
+    var frameColor: Color = LiveTint.freeze
     /// Status line (source, size, fps, output). `nil` while there is no picture.
     var status: String?
     @ViewBuilder var picture: Picture
@@ -27,7 +29,7 @@ struct PreviewLayout<Picture: View, Banner: View, Inset: View, Action: View>: Vi
             .overlay {
                 if frozen {
                     RoundedRectangle(cornerRadius: 4)
-                        .strokeBorder(Color.cyan, lineWidth: 5)
+                        .strokeBorder(frameColor, lineWidth: 5)
                         .allowsHitTesting(false)
                 }
             }
@@ -72,7 +74,7 @@ struct PreviewBanner: View {
     let short: String
     let systemImage: String
     var font: Font = .headline
-    var background: Color = .cyan
+    var background: Color = LiveTint.freeze
     var foreground: Color = .black
 
     var body: some View {

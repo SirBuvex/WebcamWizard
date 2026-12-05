@@ -3,14 +3,90 @@
 Ersatz für die Panasonic „LUMIX Webcam Software (Beta)“, die ab macOS 14.1 nicht mehr läuft.
 WebcamWizard (bis Version 1.5 „LumixCam“) holt das Live-Bild einer **Lumix GH7** über USB (Modus **PC(Tether)**)
 oder einer **normalen Webcam**, zeigt es an, stellt es als Webcam **„WebcamWizard …“** für Zoom, Teams, FaceTime, OBS usw.
-bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert die Belichtung der Lumix vom Mac aus.
+bereit, kann das Bild per **Freeze** anhalten (Standbild oder kurze Schleife) und steuert die Belichtung der Lumix vom Mac aus.
+
+## Bedienung (ab 1.7)
+
+- **Hauptfenster:** Oben die **Toolbar** mit Quelle (Lumix/Webcams, „Lumix neu verbinden“), Status-Pille
+  („Sendet: LIVE“ grün, „FREEZE“ orange, „+ n Effekte“ pink), Format-Menü (Passe-partout-Format live, Kameraformat für
+  neu geöffnete Kameras, Füllen/Ganzes Bild, „Eigenes Verhältnis bearbeiten …“), Passe-partout an/aus, Freeze/Live,
+  Effekte-Menü und Belichtung (Popover mit den Rädern; bei einer Webcam deren Regler). Links die **Vorschau** mit
+  Fußleiste (Status, Ausrichten + Optionen, Freeze), darunter die waagerechte **Galerie-Leiste** (Klick sendet, die
+  ersten neun tragen die Nummern für ⌃⌘1–⌃⌘9) und optional das **Protokoll** (Darstellung › Protokoll, Standard aus;
+  Wiederholungen werden als „… ×12“ zusammengefasst). Ein Hinweis oben erscheint nur bei einem Problem (virtuelle
+  Kamera nicht aktiv → „Einstellungen …“).
+- **Seitenleiste rechts:** fester **Live-Kopf** (Status, Freeze/Live mit Kürzel, Format, Passe-partout, Effekt-Knöpfe
+  mit „n aktiv“ und „Alle aus“), darunter die Tabs **Kamera** (Lumix: Belichtungsräder, Korrektur, Weißabgleich,
+  Live View, Fokus & Anzeige, Fokusmodus; Webcam: deren Regler), **Bild** (Bildstil, Ausgabeprofil, Bildanpassung,
+  LUT), **Passe-partout** (ab 1.7.5: an/aus, Format, eigenes Verhältnis mit ⏎, Balkenfarbe, Übergang „Balken einblenden“ mit Dauer und „Testen“), **Freeze** (Art,
+  Schleife mit „Feintuning der Schleife“, Übergänge „Freeze → Live“ und „Galerie → Stream“, Ausrichthilfe,
+  „Im Finder zeigen“) und **Effekte** (alle Effekte mit Stärke, Häufigkeit,
+  „Schwankend“, Gruppe „Schlechte Verbindung“ mit „Jetzt auslösen“).
+- **Schwebende Steuerung (HUD) und Menüleiste:** Das HUD liegt über allen Fenstern und Spaces, auch neben
+  Videocall-Apps im Vollbild, aktiviert die App beim Klicken nicht und merkt sich seine Position; es bleibt immer ganz auf einem vorhandenen Bildschirm (nach
+  Monitorwechsel oder Größenänderung wird es zurückgeholt). Es zeigt Status,
+  Freeze/Live, eine kompakte Galerie (Klick sendet), Effekt-Knöpfe und Ausrichten. Dieselben Bedienelemente gibt es
+  im Menüleisten-Symbol (orange bei Freeze, pink bei Effekten) mit „Schwebende Steuerung zeigen/ausblenden“,
+  „Schwebende Steuerung zurücksetzen“ (wieder oben rechts), „WebcamWizard öffnen“, „Einstellungen …“ und „Beenden“. Das HUD hat bewusst **kein Tastenkürzel** (⇧⌘H öffnete
+  in Discord die Hilfe); geöffnet wird es über das Menüleisten-Symbol oder ohne Kürzel im Menü „Steuerung“.
+  Während eines Freeze sind Vorschau-Rahmen, Hinweis „FREEZE“ und das gesendete Galeriebild orange umrandet. Optional zeigt das Dock-Symbol „FREEZE“ / „FX n“.
+- **Einstellungen (⌘,):** Tabs **Quelle** (Lumix-Status, Neu verbinden, Live-View-Größe, Webcam-Status und
+  -Auflösung, Spiegeln), **Ausgabe** (Kameraformat, Füllen/Ganzes Bild, Eigene Kamera A/B,
+  welche Kamera im Call zu wählen ist, „Außerdem in Benutzung“; Passe-partout-Verhältnis und Balkenfarbe ab 1.7.5 im
+  Seitenleisten-Tab „Passe-partout“, hier nur ein Verweis),
+  **Virtuelle Kamera** (Status, Installieren, Entfernen) und **Erscheinungsbild** (Hell/Dunkel, Verschluss-Anzeige,
+  HUD beim Start, Dock-Status, Entwickler: Glas-Tuning-Menü).
+- **Tour „Funktionen vorstellen“ (ab 1.7.2):** Sechs Seiten (Willkommen, Formate und Passe-partout, Freeze und
+  Galerie, Effekte, Steuerung im Call, Einrichtung mit Status der virtuellen Kamera) in einem eigenen, nicht modalen
+  Fenster. Erscheint beim ersten Start und einmal nach Updates mit neuer Hauptfunktion (Schlüssel
+  `onboardingSeenVersion`), sonst über **Hilfe › Funktionen vorstellen …**. ←/→ blättern, ↩ weiter, Esc schließt;
+  „Nach Updates nicht mehr zeigen“ schaltet das automatische Öffnen ab. Konzept und Texte:
+  `docs/onboarding-konzept.md`, Renderings `docs/splash-*.png`.
+
+### Tastenkürzel
+
+Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstellung“.
+
+| Aktion | Kürzel |
+| --- | --- |
+| Freeze / Zurück zu Live | ⇧⌘F |
+| Passe-partout an/aus | ⌥⌘P |
+| Passe-partout-Format weiter / zurück | ⌥⌘→ / ⌥⌘← |
+| Galerie-Freeze 1–9 senden | ⌃⌘1 … ⌃⌘9 |
+| Ausrichthilfe (nur während eines Freeze) | ⌥⌘A |
+| Protokoll ein/aus | ⌥⌘L |
+| Seitenleiste: Kamera / Bild / Passe-partout / Freeze / Effekte | ⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 |
+| Effekt an/aus: Verbindung bricht ein, Glitch, VHS / Rauschen, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe, Niedrige Bitrate | ⌥⌘1 … ⌥⌘8 |
+| Alle Effekte aus (bricht auch laufende Ausbrüche ab) | ⌥⌘0 |
+| Ausbruch „Schlechte Verbindung“ jetzt auslösen (in Menü-Reihenfolge; der 10. „Bitrate-Einbruch“ auf 0) | ⌃⌥⌘1 … ⌃⌥⌘9, ⌃⌥⌘0 |
+| Einstellungen | ⌘, |
+| Glas-Tuning (nur Entwicklermodus oder `-designPreview`) | ⌥⌘G, im Panel ⇧⌘C |
+
+### Begriffe
+
+| Begriff | Bedeutung |
+| --- | --- |
+| Freeze | Das gesendete Bild wird angehalten (Standbild oder kurze Schleife), live läuft im Hintergrund weiter. |
+| Galerie-Freeze | Ein gespeicherter Freeze aus der Galerie, der erneut gesendet wird. |
+| Passe-partout | Balken in der Balkenfarbe, die im Kamerabild ein Fenster in einem anderen Seitenverhältnis freilassen; wirkt live. |
+| Kameraformat | Seitenverhältnis und Größe der virtuellen Kamera; gilt für neu geöffnete Kameras. |
+| Eigene Kamera A/B | Zwei frei einstellbare Kameraformate. Im Call heißen sie „WebcamWizard Preset A (…)“ bzw. „… Preset B (…)“. |
+| Hänger | Dauereffekt: das Bild bleibt ab und zu kurz hängen (früher „Einfrieren-Fake“). |
+| Ausbruch | Einmaliger Effekt der Gruppe „Schlechte Verbindung“: Hänger, Artefakte, dann sauber zurück. |
+| Dauereffekt | Effekt, der bis zum Ausschalten wirkt (Verbindung bricht ein, Glitch, VHS, Hänger, Schlechte Auflösung, Extremer FPS-Drop, Fehlender Keyframe). |
+| Ausrichthilfe | Nur in der Vorschau: Live-Bild mit dem Freeze darüber, um sich vor „Zurück zu Live“ auszurichten. |
+| Fokusmodus | AFS / AFC / AFF / MF der Lumix. |
+| AF-Modus | Wo die Kamera scharfstellt: Verfolgung, gesamtes Feld, Zone, 1-Feld oder Punkt. |
+| Fokusfeld | Position des Fokusfelds; bei 1-Feld und Zone per Klick in die Vorschau. |
+| Autofokus | Einmal scharfstellen („Autofokus auslösen“). |
+| HUD | Schwebende Steuerung über allen Fenstern (über das Menüleisten-Symbol). |
 
 ## Funktionen
 
-- **Quelle** (ab 1.6): ganz oben in der Seitenleiste „Lumix (USB, PC-Tether)“ oder eine angeschlossene Webcam
+- **Quelle** (ab 1.6): im Quelle-Menü der Toolbar „Lumix (USB, PC-Tether)“ oder eine angeschlossene Webcam
   (eingebaute Kamera, USB-Webcams, Continuity-Kamera, Schreibtischansicht). Die eigenen virtuellen Kameras
   „WebcamWizard …“ erscheinen nicht in der Liste (erkannt an Geräte-ID, Modell „LumixCam Virtual Camera“, Hersteller und Name, auch dem alten „LUMIX GH7 …“).
-  Seitenverhältnisse, Preset A/B, Passe-partout mit Übergängen, LUT und Bildregler, Spiegeln und Freeze gelten für
+  Seitenverhältnisse, Eigene Kamera A/B, Passe-partout mit Übergängen, LUT und Bildregler, Spiegeln und Freeze gelten für
   jede Quelle. Belichtungsräder, Fokus, Zebras/Peaking, Bildstil und Rec.709-Umwandlung gibt es nur für die Lumix.
   Ist eine Webcam die Quelle, bleibt die Lumix verbunden, ihr Live View ist aber aus. Die Wahl wird gespeichert;
   eine getrennte Webcam startet wieder, sobald sie angeschlossen wird.
@@ -25,9 +101,9 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
     UVC-Treiber des Systems, die Zuordnung AVCaptureDevice ↔ USB-Gerät und die Einheiten-IDs müssten je Kamera aus
     den Deskriptoren gelesen werden, und für eingebaute bzw. Continuity-Kameras gibt es gar keinen USB-Weg. Das wäre
     ohne viele Testkameras nicht robust. Bietet eine Webcam nichts an, wird sie nur als Quelle genutzt; Helligkeit,
-    Kontrast und Farbe lassen sich dann unter „Bild“ einstellen.
-- **Freeze** (ab 1.6): Der Knopf **Freeze** (Vorschau unten rechts, Bereich „Freeze & Galerie“, Tastatur ⇧⌘F)
-  friert das Bild der virtuellen Kamera ein, z. B. für eine Pause, in der man trotzdem im Bild zu sitzen scheint.
+    Kontrast und Farbe lassen sich dann im Tab „Bild“ einstellen.
+- **Freeze** (ab 1.6): Der Knopf **Freeze** (Toolbar, Live-Kopf, Vorschau-Fußleiste, HUD, Menü „Steuerung“, ⇧⌘F)
+  hält das Bild der virtuellen Kamera an, z. B. für eine Pause, in der man trotzdem im Bild zu sitzen scheint.
   - **Standbild** oder **Kurze Schleife**: Die letzten 1–10 s (einstellbar) laufen vorwärts und dann rückwärts
     (Ping-Pong), dadurch gibt es keinen Sprung.
   - **Wendepunkte der Schleife** (ab 1.6.7): „Hin und zurück“ oder „Nur vorwärts“ (am Ende halten, dann von vorn;
@@ -38,29 +114,169 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
     Live-Auflösung der Quelle (Lumix: die gewählte Live-View-Größe, für die beste Qualität die größte wählen;
     Webcam: die gewählte Auflösung, Schleifen höchstens 1280 Pixel lang). Seitenverhältnis, Passe-partout mit
     Übergängen, Spiegeln, LUT und Bildregler wirken live auch auf einen Freeze und lassen sich währenddessen ändern.
-  - Während Freeze: türkiser Rahmen und Hinweis „FREEZE – … wird gesendet“ in der Vorschau, oben rechts klein das
+  - Während Freeze: oranger Rahmen und Hinweis „FREEZE – … wird gesendet“ in der Vorschau, oben rechts klein das
     echte Live-Bild („Live (nicht gesendet)“). Klicks in die Vorschau setzen dann keinen Fokus.
-  - **Übergänge:** Ein gerade aufgenommener Freeze wechselt sofort ohne Übergang. „Übergang zurück zu Live“ und
-    „Übergang in Galerie-Freeze“ (ab 1.6.7, gilt für die ganze Galerie) sind getrennt einstellbar, je mit Dauer
+  - **Ausrichthilfe** (ab 1.6.9, nur in der App-Vorschau, nie im Stream): Damit der Übergang zurück zu Live nicht
+    auffällt, zeigt die große Vorschau während eines Freeze das **Live-Bild mit dem Freeze darüber** – man bringt sich
+    wieder in dieselbe Position und geht dann live. Einschalten mit dem Knopf **Ausrichten** neben Freeze, im Menü
+    „Steuerung“ oder mit **⌥⌘A** (nur während eines Freeze); Option „Automatisch an, solange ein Freeze aktiv ist“
+    (nicht beim „Übergang testen“). Darstellung: **Halbtransparent** (Deckkraft 10–90 %), **Differenz** (je schwärzer,
+    desto deckungsgleicher) oder **Konturen** (Kanten des Freeze cyan über dem abgedunkelten Live-Bild), siehe
+    `docs/ausrichthilfe.png`. Unten links zeigt ein Balken die **Deckung** in Prozent (grob gemessen,
+    Helligkeitsänderungen werden herausgerechnet; grün ab 85 %). Während der Ausrichthilfe: cyanfarbener Rahmen und Hinweis
+    „AUSRICHTEN – Stream zeigt weiter den Freeze“ (bewusst anders als das Orange des Freeze), oben rechts klein, was
+    wirklich gesendet wird („Gesendet (Freeze)“, orange umrandet).
+    Geometrie wie die Ausgabe (Format, Zuschnitt, Passe-partout, Spiegeln); LUT und Bildregler wirken auf beide Bilder,
+    Dauereffekte nur auf den gesendeten Freeze. **Bezugsbild bei Schleifen:** „Gesendetes Bild“ (Standard – genau von
+    diesem Bild startet der Übergang zurück zu Live; es bewegt sich allerdings mit der Schleife), „Letztes Bild“ (bei
+    einer frischen Schleife der Moment des Freeze-Drucks, steht still) oder „Erstes Bild“. Berechnet mit Core Image in
+    Vorschaugröße auf den Live-Bildern der Quelle (Lumix oder Webcam); der Stream läuft unabhängig davon im Freeze-Takt.
+  - **Übergänge:** Ein gerade aufgenommener Freeze wechselt sofort ohne Übergang. „Freeze → Live“ und
+    „Galerie → Stream“ (ab 1.6.7, gilt für die ganze Galerie; Tab „Freeze“) sind getrennt einstellbar, je mit Dauer
     0,1–3 s; beim ersten Start wird der bisherige gemeinsame Wert für beide übernommen. Auswahl u. a. Überblenden,
     Über Schwarz, Wischen, Zoom-Durchflug, Wirbel, Pixel, Glitch, Lichtblitz, Kacheln, VHS-Rücklauf und
     **Schlechter Empfang** (Bild stockt und springt, zerfällt in Makroblöcke, dann sauber das neue Bild).
     Gruppe **Schlechte Verbindung** (ab 1.6.8, nach echten Videocall-Artefakten; jeder beginnt mit einem kurzen
     Hänger und endet sauber im neuen Bild; ein gemeinsamer Regler „Stärke“ von subtil bis übertrieben):
-    **Framedrops** (stockende, sich fangende Bildrate), **Neuaufbau zeilenweise**, **Neuaufbau in Blöcken**
-    (teils mit Farbfehlern), **Unscharf, dann schärfer** (niedrige Auflösung, stufenweise scharf), **Datamosh**
-    (Bewegung verschmiert das alte Bild bis zum Keyframe) und **Teilbereiche eingefroren**. Kontaktbögen unter
-    `docs/freeze-fx-*.png`.
-- **Effekte** (ab 1.6.7, eigener Bereich in der Seitenleiste und Menü „Effekte“): Dauereffekte auf dem gesendeten
-  Bild – **Schlechter Empfang** (⌥⌘1), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Einfrieren-Fake** (⌥⌘4, das
+    **Framedrops** (stockende, sich fangende Bildrate), **Neuaufbau zeilenweise**, **Neuaufbau in Blöcken**,
+    **Unscharf, dann schärfer** (niedrige Auflösung, stufenweise scharf), **Datamosh**
+    (Bewegung verschmiert das alte Bild bis zum Keyframe), **Teilbereiche eingefroren** und (ab 1.6.12)
+    **Netz erholt sich**. Kontaktbögen unter `docs/freeze-fx-*.png`.
+    Ab 1.6.12 realistischer nach `docs/verbindung-design.md` (Recherche zu Zoom, Teams, Discord und WebRTC):
+    **Neuaufbau in Blöcken** zeigt nach dem Hänger den Keyframe Slice für Slice – Läufe von Makroblöcken auf dem
+    16-Zeilen-Raster der Sendestufe, grob von oben nach unten, einzelne Slices kommen verspätet, der Rest bleibt
+    eingefroren (keine bunten Blöcke mehr). Das neue Bild ist dabei klein und echt JPEG-komprimiert und wird in ein
+    bis zwei Stufen scharf. **Netz erholt sich**: Hänger, Keyframe in niedriger Stufe (oft als Slices), Qualität
+    steigt, dann sichtbare Auflösungssprünge bis zur vollen Schärfe; am besten mit 2–3 s Dauer. Ab 1.7.4 beim
+    Zurück zu Live mit **Vorlauf** (Regler „Vorlauf“, 0–8 s, Standard 3 s, gespeichert unter
+    `freezeRecoveryPreroll`): erst bricht das Netz im laufenden Freeze ein (Drops, Hänger, Stufen herunter bis
+    unscharf), dann die Erholung ins Livebild. Läuft gerade „Verbindung bricht ein“ (Dauereffekt ⌥⌘1 oder ein
+    Ausbruch „Kurzer Einbruch“ ⌃⌥⌘7), entfällt der Vorlauf: die Erholung startet auf dessen Stufe und schaltet den Effekt aus, das
+    Livebild ist danach sauber. Zeitleiste mit und ohne Effekt: `docs/netz-erholt-vorlauf.png`. Jeder Übergang
+    der Gruppe läuft jedes Mal anders (Zufalls-Seed: Tempo ±25 %, Länge des Hängers, Stufen, Slices, Anzahl
+    Streifen/Bereiche). Kontaktbögen: `docs/neuaufbau-bloecke-neu.png`, `docs/erholung-uebergang.png`,
+    `docs/verbindung-varianten.png`.
+- **Effekte** (ab 1.6.7, Tab „Effekte“, Live-Kopf, HUD und Menü „Effekte“): Dauereffekte auf dem gesendeten
+  Bild – **Verbindung bricht ein** (⌥⌘1, ab 1.7.4; ersetzt „Schlechter Empfang“), **Glitch** (⌥⌘2), **VHS / Rauschen** (⌥⌘3), **Hänger** (⌥⌘4, das
   Bild hängt zufällig kurz); ⌥⌘0 schaltet alle aus. Je Effekt Stärke und Häufigkeit (selten ≈ alle 25 s, oft ≈ alle
   1–2 s). Sie wirken vor dem Passe-partout (die Balken bleiben sauber), für jede Quelle und auch während eines
   Freeze. Beim Start der App sind alle aus (nur Stärke/Häufigkeit werden gespeichert). Solange einer an ist, zeigt die
   Vorschau oben links einen pinken Hinweis „EFFEKT AKTIV: …“.
-  - **Galerie:** Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
+  - **Schlechte Verbindung** (ab 1.6.10, Gruppe im Tab „Effekte“): die sechs Übergänge der
+    gleichnamigen Freeze-Gruppe als **Ausbrüche** – Hänger auf dem aktuellen Bild, dann die Artefakte, dann sauber
+    zurück auf Live. Eingeschaltet kommen sie in zufälligen Abständen (Häufigkeit); zusätzlich löst der Blitz-Knopf
+    bzw. das Kürzel sofort einen einzelnen Ausbruch aus, auch wenn der Effekt nicht an ist: **Framedrops** (⌃⌥⌘1),
+    **Neuaufbau zeilenweise** (⌃⌥⌘2), **Neuaufbau in Blöcken** (⌃⌥⌘3), **Unscharf, dann schärfer** (⌃⌥⌘4),
+    **Datamosh** (⌃⌥⌘5), **Teilbereiche eingefroren** (⌃⌥⌘6), **Kurzer Einbruch** (⌃⌥⌘7, ab 1.6.12; bis 1.7.5 „Verbindung bricht ein“),
+    **Kurzer FPS-Drop** (⌃⌥⌘8, ab 1.7.8), **Kurz kein Keyframe** (⌃⌥⌘9, ab 1.7.8). Die
+    Stärke bestimmt Heftigkeit und Länge eines Ausbruchs (0,6 s bei 0 % bis 2,5 s bei 100 %). ⌥⌘0 bricht laufende
+    Ausbrüche sofort ab.
+  - **Kurzer Einbruch** (ab 1.6.12, ⌃⌥⌘7 löst aus; bis 1.7.5 hieß der Ausbruch „Verbindung bricht ein“): ein ganzer Einbruch wie im echten Call – 3–6 kurze
+    Framedrops (2–5 Bilder) in unregelmäßigem Rhythmus, kurz stockende Bildrate, ein langer Hänger (20–45 Bilder),
+    dann kommt das Bild eine oder zwei Stufen kleiner (oft Slice für Slice) und fällt in harten Stufen weiter bis
+    etwa 360p (Stärke 0 %) bzw. 144p (100 %), mit vereinzelten Hängern; es bleibt eine Weile schlecht
+    (Qualität pumpt) und erholt sich in Stufen. Dauer etwa 10–18 s, jedes Mal anders (Anzahl und Länge der
+    Drops, Hänger, Stufenfolge, Tempo). Kontaktbögen: `docs/verbindung-bricht-ein.png`, `docs/verbindung-varianten.png`.
+    Dauerhaft: der Dauereffekt unten.
+  - **Verbindung bricht ein** als Dauereffekt (⌥⌘1, ab 1.7.4, ersetzt „Schlechter Empfang“; der Übergang
+    „Schlechter Empfang“ bleibt): Einschalten löst den Einbruch wie beim Ausbruch aus, dann bleibt das Bild
+    unscharf auf der Stufe der Stärke (≈ 360p bei 0 % bis 144p bei 100 %), leicht lebendig – die Qualität
+    schwankt und pumpt, ab und zu ein kurzer Hänger (2–4 Bilder), keine weiteren Einbrüche, keine teilweisen
+    Erholungen. Der Häufigkeit-Regler steuert nur diese Unruhe (selten ≈ alle 10 s ein Hänger, oft ≈ alle 2 s).
+    Der Stärke-Regler wirkt live: das Bild gleitet in etwa 0,5–1 s auf die neue Unschärfe. Ausschalten (⌥⌘1):
+    Erholung in Stufen wie bei ⌥⌘5 (der Hinweis „EFFEKT AKTIV“ bleibt, bis sie fertig ist); ⌥⌘0 ist sofort
+    sauber. Jedes Mal anders (Zufalls-Seed). **Abgrenzung:** „Schlechte Auflösung“ (⌥⌘5) ist ruhig
+    heruntergeregelt (ohne Einbruch, feste oder langsam schwankende Auflösung), „Verbindung bricht ein“ ist ein
+    Netz, das wegbricht und unten bleibt. Alte Einstellungen von „Schlechter Empfang“ werden nicht übernommen.
+    Gemessen (1080p, M-Mac, 2 × 62 s): Mittel 6,2 ms, p95 9,9 ms, max. 14–32 ms pro Bild. Kontaktbogen mit
+    Zeitleiste für zwei Seeds (inkl. Stärke-Änderung): `docs/einbruch-dauerhaft.png`.
+  - **Schlechte Auflösung** (⌥⌘5, ab 1.6.10): dauernd so, als hätte der Call die Auflösung heruntergeregelt;
+    Stärke ≈ 720p (0 %) bis ≈ 144p (100 %), ab 40 % mit 20 fps, ab 75 % mit 15 fps. Ab 1.6.12 mit **echter
+    JPEG-Kompression**: das verkleinerte Bild wird je Frame mit der Qualität der Stufe kodiert (ImageIO über
+    `CIContext.jpegRepresentation`, 720p ≈ 0,6 … 144p ≈ 0,1), leicht entblockt wie H.264 und bilinear
+    hochskaliert – Blöcke in flachen Flächen, Ringe an Kanten, Farbbluten, Stufen in Verläufen, wachsige Haut.
+    Die Qualität flackert leicht und pumpt alle 1–3 s kurz, alle 3–6 s ein Hänger von 2–3 Bildern. Gemessen
+    (1080p, M-Mac): 2–9 ms pro Bild. **Einschalten:** erst bricht die Verbindung ein (Drops, Hänger, Stufen
+    herunter), dann bleibt die gewählte Auflösung. **Ausschalten:** das Bild erholt sich in Stufen (Qualität
+    steigt, Auflösungssprünge im Abstand von 0,6–1 s, etwa 3–4 s). **⌥⌘0 „Alle aus“ schaltet dagegen sofort
+    sauber** – es ist der Notschalter, wenn das Bild augenblicklich gut sein muss. Option **Schwankend**: die
+    Auflösung wechselt in Stufen wie bei einer adaptiven Bitrate (plötzlich schlechter, langsam wieder besser),
+    Häufigkeit-Regler. Kontaktbögen: `docs/schlechte-aufloesung-jpeg.png`, `docs/aufloesung-einschalten.png`,
+    `docs/erholung-ausschalten.png`.
+    **Ab 1.7.13** läuft der eingeschwungene Zustand (nach dem Einbruch) statt mit JPEG je Bild auf der
+    Encoder-Emulation von „Niedrige Bitrate“ (`LowBitrateCodec`): feste Arbeitshöhe der Stufe, Bitrate dazu
+    ≈ 800 kbit/s · (Höhe/720)^1,6 (720p ≈ 800, 360p ≈ 260, 144p ≈ 60 kbit/s; Stärke senkt sie um bis zu 20 %, die
+    Pumpen auf 55 %, bei 20/15 fps bekommen die Bilder die Bits von 30 fps). Damit Schlieren hinter Bewegungen,
+    stehenbleibende Flächen und Keyframe-Pumpen statt von Bild zu Bild flimmernder JPEG-Blöcke; ein Stufenwechsel
+    (schwankend) ist ein Keyframe. Stufen, Bildrate, Hänger, Einbruch beim Einschalten und Erholung beim
+    Ausschalten (beide weiter über `CallStream`/JPEG), Stärke, Häufigkeit und Schlüssel bleiben; ⌥⌘0 sofort sauber.
+    Gemessen (1080p, eingeschwungen): 0 % Mittel 11,1 / p95 14,4 ms, 50 % 8,6 / 11,0 ms, 85 % 7,5 / 8,8 ms
+    (vorher 9,9 / 14,3, 5,9 / 8,0, 6,6 / 8,6 ms). Vorher/nachher: `docs/aufloesung-bitrate.png`.
+    Kontaktbögen unter `docs/effekt-*.png`.
+  - **Extremer FPS-Drop** (⌥⌘6, ab 1.7.8; Ausbruch **Kurzer FPS-Drop** ⌃⌥⌘8): dauernd nur wenige Bilder pro
+    Sekunde, unregelmäßig (Stärke: ≈ 15 fps bei 0 % bis ≈ 3 fps bei 100 %, ab und zu fällt ein Bild aus), dazu
+    zufällig längere Pausen mit Standbild (Häufigkeit: selten ≈ alle 20 s, oft ≈ alle 2 s; Länge 0,6–3 s je nach
+    Stärke). Die Auflösung bleibt voll. Der Ausbruch (2–6 s) beginnt mit einer Pause, läuft mit niedriger Bildrate
+    (eventuell noch eine Pause) und fängt sich im letzten Viertel. Gemessen (1080p): neue Bilder ≈ 1 ms (Kopie),
+    gehaltene ≈ 0 ms. Kontaktbogen mit Zeitleiste: `docs/effekt-fps-drop.png`.
+  - **Fehlender Keyframe** (⌥⌘7, ab 1.7.8; Ausbruch **Kurz kein Keyframe** ⌃⌥⌘9; ab 1.7.10 überarbeitet): es fehlt
+    nur der Keyframe, alles andere läuft weiter. Die P-Frames wenden Bewegung (je Makroblock) und Änderungen des
+    Livebilds fortlaufend auf eine falsche Referenz an – grau (wie ein Decoder ohne Referenz) oder ein 2–4 s altes
+    Bild: das Bild lebt mit, aber auf falscher Basis (graue und verschmierte Flächen, Geisterkanten, wo sich etwas
+    bewegt). Kein Hänger, keine zusätzlichen Störungen, keine nach und nach einlaufenden richtigen Blöcke; mit dem
+    nächsten ankommenden Keyframe ist das Bild schlagartig sauber.
+    - **Dauereffekt (⌥⌘7):** solange er an ist, wird jeder Keyframe übersprungen, der Fehler baut sich durchgehend
+      weiter auf. Ausschalten: der nächste Keyframe kommt, sofort sauber (⌥⌘0 ebenso). Stärke: wie stark die
+      Bewegung das falsche Bild verschiebt (wirkt live); kein Häufigkeit-Regler mehr.
+    - **Ausbruch (⌃⌥⌘9):** Einstellung **Übersprungene Keyframes** (1–5, Standard 1; gespeichert unter
+      `liveEffect.connMissingKeyframe.skippedKeyframes`). Das Bild bleibt n Keyframe-Abstände auf falscher Referenz
+      und wird beim (n+1)-ten Keyframe sauber. Der Abstand kommt aus der Stärke (≈ 0,8 s bei 0 % bis 3,5 s bei
+      100 %, ±10 %); die Zeile zeigt die ungefähre Dauer. Häufigkeit wie bei den anderen Ausbrüchen.
+    Jedes Mal anders (Zufalls-Seed). Gemessen (1080p): während des Effekts Mittel ≈ 11 ms, p95 ≈ 15 ms, max
+    ≈ 21–46 ms (erstes Bild). Kontaktbogen (1 und 3 übersprungene Keyframes, Dauereffekt über 20 s):
+    `docs/effekt-fehlender-keyframe.png`.
+  - **Datamosh-Stil** (ab 1.7.8, ab 1.7.11 auf einer **Codec-Emulation**; im Tab „Effekte“ unter dem Ausbruch
+    „Datamosh“ und im Freeze-Übergang „Datamosh“, eine Einstellung für beide). Die Codec-Emulation (`CodecMosh`,
+    eigenständig nachgebaut, nur CPU/Core Image) arbeitet wie ein echter Decoder mit falscher Referenz: das Livebild
+    wird auf ≤ 1024 px verkleinert, je Makroblock (16 px) sucht eine Drei-Schritt-Blocksuche den Bewegungsvektor,
+    das Residuum (Livebild − bewegungskompensiertes Vorbild) wird mit Totzone quantisiert, und das Referenzbild wird
+    mit den Vektoren blockweise verschoben und um das Residuum korrigiert – ausgehend vom hängenden Bild (bzw. grau
+    oder alt beim fehlenden Keyframe). Stile: **Klassisch (Keyframe fehlt)**; **Delta-Frames wiederholt (Smear)** –
+    jeder Delta-Frame wird mehrmals dekodiert, Regler **Wiederholungen** 1–20× (Schlüssel `datamosh.duplicates`;
+    ohne ihn abgeleitet aus dem alten `datamosh.smearStrength`); **Paketverlust (Makroblöcke)** – Läufe von
+    Makroblöcken mit falschen Vektoren und leichter Farbdrift, Regler **Paketverlust** (`datamosh.corrupt`);
+    **Farbschlieren** wie bisher (Core Image). Für die Codec-Stile außerdem **Bitrate** (`datamosh.bitrate`;
+    niedrig: grobe Korrekturen, Fehler bleiben stehen) und **Mosh-Dauer** (0,5–5 s bis zum Keyframe,
+    `datamosh.smearDuration`; der Ausbruch wird so lang wie nötig, im Übergang endet es spätestens kurz vor dessen
+    Ende). Die Stärke des Ausbruchs senkt zusätzlich die Bitrate. Vorbild: DatamoshLive (geikha) und Datamosh Studio,
+    die echte Encoder/Decoder (WebCodecs) mit verworfenen Keyframes und wiederholten Delta-Frames nutzen; kein Code
+    übernommen (GPL-3.0 bzw. ohne Lizenzangabe). „Fehlender Keyframe“ (⌥⌘7/⌃⌥⌘9) läuft ab 1.7.11 auf derselben
+    Emulation. Gemessen (1080p): Klassisch Mittel 4,9 ms / p95 7,0 ms, 4× 6,2 / 8,8 ms, 20× 10,5 / 15,8 ms,
+    Paketverlust 5,5 / 7,7 ms. Kontaktbogen: `docs/datamosh-live.png` (älter: `docs/datamosh-stile.png`).
+    Ab 1.7.12 steht der Regler **Bitrate** oben in den Datamosh-Optionen und zeigt kbit/s (50 kbit/s … 3 Mbit/s,
+    logarithmisch; gespeichert weiter als 0 … 1 unter `datamosh.bitrate`).
+  - **Niedrige Bitrate** (⌥⌘8, ab 1.7.12; Ausbruch **Bitrate-Einbruch** ⌃⌥⌘0): was ein Encoder bei zu wenig Bitrate
+    macht – kein Datamosh, die Keyframes kommen. Eigene Encoder-Emulation (`LowBitrateCodec`, CPU, auf den Bausteinen
+    von `CodecMosh`): Arbeitsauflösung je nach Bitrate 576 … 180 Zeilen (gewechselt an einem Keyframe), Keyframe alle
+    2–3 s, dazwischen Delta-Frames mit Bewegungssuche je 16-px-Makroblock gegen das *dekodierte* Bild (geschlossene
+    Schleife) und je 8×8-Block die günstigste Variante aus Überspringen / Mittelwert / vier 4×4-Mittelwerten / jedes
+    Pixel (Fehler + λ · Bits). Eine Ratenregelung mit Puffer hält das Budget; ein Keyframe kostet viel, die
+    Delta-Frames danach müssen sparen (Keyframe-Pumpen). Ergebnis: Makroblöcke, verwaschene Flächen, Schlieren hinter
+    Bewegungen; ruhige Flächen werden von Bild zu Bild schärfer. Leicht entblockt und bilinear hochskaliert.
+    - **Bitrate** (statt „Stärke“, in kbit/s): 3 Mbit/s … 50 kbit/s logarithmisch (intern Stärke 0 … 1); wirkt live
+      und gleitend (Zeitkonstante 0,35 s).
+    - **Schwankend** (`liveEffect.lowBitrate.fluctuating`): die Bitrate wandert zufällig (etwa ×0,5 … ×1,5) und bricht
+      ab und zu kurz ein (×0,1 … ×0,3 für 0,4–1,5 s; Häufigkeit: selten ≈ alle 20 s, oft ≈ alle 2–3 s).
+    - Ausschalten: die Bitrate steigt in 1,2 s auf 3 Mbit/s, dann sauber (⌥⌘0: sofort).
+    - **Bitrate-Einbruch** (Ausbruch): in 0,2 s hinunter auf ≈ 400 kbit/s (0 %) … 40 kbit/s (100 %), eine Weile unten,
+      dann zurück auf 3 Mbit/s; 2,5–6 s je nach Stärke. Läuft „Niedrige Bitrate“, zieht er sie weiter hinunter.
+    Gemessen (1080p, ganzer Effekt-Durchlauf): 3 Mbit/s Mittel 8,4 / p95 10,4 ms, 400 kbit/s 6,4 / 8,2 ms,
+    50 kbit/s 4,1 / 5,7 ms, schwankend 6,5 / 10,6 ms, Einbruch 6,3 / 9,3 ms. Kontaktbogen:
+    `docs/effekt-bitrate.png`.
+  - **Galerie** (Galerie-Leiste unter der Vorschau): Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
     **Mehrfachauswahl** (ab 1.6.7): ⌘-Klick schaltet einen Freeze in die Auswahl, ⇧-Klick wählt einen Bereich, ⌘A alle
-    (Galerie muss den Fokus haben, sonst Knopf „Alle“); Esc oder ein einfacher Klick hebt die Auswahl auf – solange
+    (Galerie muss den Fokus haben, sonst Knopf „Alle“ der Auswahl-Leiste); Esc oder ein einfacher Klick hebt die Auswahl auf – solange
     etwas ausgewählt ist, sendet ein einfacher Klick nichts. Löschen mit Entf/⌫, dem Knopf unter der Galerie oder
     Rechtsklick „X Freezes löschen …“; ab zwei Freezes kommt eine kurze Rückfrage. Wird der gerade gesendete Freeze
     gelöscht, geht der Stream mit dem eingestellten Übergang zurück zu Live.
@@ -89,12 +305,12 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
   | „WebcamWizard Preset A (W:H)“ | aus dem benutzerdefinierten Verhältnis A berechnet (z. B. „Preset A (5:4)“, 1352×1080) |
   | „WebcamWizard Preset B (W:H)“ | aus dem benutzerdefinierten Verhältnis B berechnet (z. B. „Preset B (2.35:1)“, 2538×1080) |
 
-  - **Benutzerdefiniertes Seitenverhältnis – Preset A / Preset B:** In der Auswahl stehen unter den festen Formaten in der Gruppe „Benutzerdefiniertes Seitenverhältnis“ die Einträge „Preset A“ und „Preset B“ (mit ihrem aktuellen Verhältnis). Die Eingabefelder liegen im ausklappbaren Bereich „Benutzerdefiniertes Seitenverhältnis“ (standardmäßig eingeklappt; er klappt von selbst auf, wenn ein Preset mit ungültiger Eingabe gewählt wird). Eingeklappt bleibt die Kurzinfo zur gewählten Kamera „Preset A/B“ sichtbar. Zwei frei einstellbare Verhältnisse, je mit eigenen Feldern Breite : Höhe – als Verhältnis (z. B. 5:4, 2.35:1) oder als Pixelmaße (z. B. 1280:1024, je 480–2560 Pixel, hochkant höchstens 1920 hoch). Aus einem Verhältnis wird: kurze Seite 1080, lange Seite passend, höchstens 2560 breit bzw. 1920 hoch; darüber hinaus wird die kurze Seite kleiner, aber nicht unter 480. Alle Maße sind gerade. Der Kameraname zeigt das eingegebene Verhältnis. A und B sind **immer** als Kameras vorhanden (auch wenn in der App gerade etwas anderes gewählt ist) und gleichzeitig nutzbar, z. B. A in Zoom und B in OBS; so lässt sich in der Videocall-App zwischen zwei eigenen Verhältnissen umschalten. Auch wenn A oder B einer Voreinstellung oder einander entsprechen, bleiben es eigene Kameras („Preset A (16:9)“). Die bisherige Einstellung „Eigenes“ wird zu A. Bis Version 1.2 hießen die beiden „Eigenes A“ und „Eigenes B“; Einstellungen und Kamera-IDs bleiben erhalten, nur die Namen ändern sich.
+  - **Eigene Kamera A / B** (Kameranamen „WebcamWizard Preset A/B (…)“): Im Format-Menü und in Einstellungen › Ausgabe stehen unter den festen Formaten „Eigene Kamera A“ und „Eigene Kamera B“ (mit ihrem aktuellen Verhältnis); die Eingabefelder und der Status liegen in Einstellungen › Ausgabe. Zwei frei einstellbare Verhältnisse, je mit eigenen Feldern Breite : Höhe – als Verhältnis (z. B. 5:4, 2.35:1) oder als Pixelmaße (z. B. 1280:1024, je 480–2560 Pixel, hochkant höchstens 1920 hoch). Aus einem Verhältnis wird: kurze Seite 1080, lange Seite passend, höchstens 2560 breit bzw. 1920 hoch; darüber hinaus wird die kurze Seite kleiner, aber nicht unter 480. Alle Maße sind gerade. Der Kameraname zeigt das eingegebene Verhältnis. A und B sind **immer** als Kameras vorhanden (auch wenn in der App gerade etwas anderes gewählt ist) und gleichzeitig nutzbar, z. B. A in Zoom und B in OBS; so lässt sich in der Videocall-App zwischen zwei eigenen Verhältnissen umschalten. Auch wenn A oder B einer Voreinstellung oder einander entsprechen, bleiben es eigene Kameras („Preset A (16:9)“). Die bisherige Einstellung „Eigenes“ wird zu A. Bis Version 1.2 hießen die beiden „Eigenes A“ und „Eigenes B“; Einstellungen und Kamera-IDs bleiben erhalten, nur die Namen ändern sich.
   - **Pixelmaße von A/B:** Die lange Seite weicht ggf. um 2–4 Pixel vom exakten Verhältnis ab (≤ 0,2 % bei 1080p, unsichtbar), z. B. A 16:9 = 1924×1080, B 16:9 = 1922×1080. Grund: Die Erweiterung ordnet jedes Bild über seine Pixelgröße einer Kamera zu – das ist das einzige Merkmal, das nachweislich über den CMIO-Sink ankommt. A hat immer eine gerade, B eine ungerade halbe Summe (Breite + Höhe)/2, und keine nutzt eine Voreinstellungsgröße; so sind alle Größen eindeutig, auch eine alte Größe, die noch gestreamt wird.
   - **Füllen (zuschneiden)** oder **Ganzes Bild (Ränder)** für das gewählte Format.
-  - **Passe-partout** (Häkchen, Standard aus) mit Auswahl **Passe-partout-Format** (feste Formate, Preset A/B und „Eigenes …“; Standard 16:9): Die Kamera behält **immer** das gewählte Kameraformat und ihren Namen (z. B. „WebcamWizard 4:3“, 1440×1080); schwarze Balken lassen darin ein Fenster im Passe-partout-Format frei (z. B. 16:9 in 4:3 → Balken oben/unten; 4:3 in 16:9 → links/rechts). Für Preset A/B gilt das eingegebene Verhältnis – ohne die Grenzen des Kameraformats. „Eigenes …“ zeigt zwei Felder Breite : Höhe (Dezimalkomma erlaubt) für beliebige positive Verhältnisse, auch extreme wie 10:1, 1:8, 32:9 oder 2,76:1 (Standard 32:9); die Grenzen 1:4 bis 5,33:1 und die Pixelgrenzen betreffen nur Kameraformate, das Fenster ist nur mindestens 2 Pixel groß. Bei ungültiger Eingabe (0, leer, negativ) erscheint ein Hinweis und der letzte gültige Wert bleibt. Ist das Passe-partout-Format gleich dem Kameraformat, gibt es keine Balken. „Füllen“/„Ganzes Bild“ gilt für das Fenster zwischen den Balken. Das Passe-partout-Format ist immer sichtbar und wählbar, auch bei ausgeschaltetem Häkchen – dann ändert sich am Stream nichts; so lässt sich der Übergang vorbereiten, das Häkchen blendet die Balken dann animiert ein. Das Passe-partout gehört zum Bildinhalt, nicht zum Format: Ein-/Ausschalten und ein anderes Passe-partout-Format wirken **live** in der Kamera des gewählten Formats, auch während sie genutzt wird – die Balken erscheinen bzw. verschwinden zeitbasiert mit dem gewählten **Übergang** (siehe unten). Ein anderes Kameraformat gilt (wie bisher) erst für neu geöffnete Kameras. Die bisherige Einstellung „Grundformat“ (1.4) wird als Passe-partout-Format übernommen. Die Erweiterung ist dafür unverändert.
-  - **Übergang** (ab 1.5): Auswahl unter dem Passe-partout-Format, gilt für Ein-/Ausschalten und für den Wechsel des Passe-partout-Formats, im Stream und in der Vorschau. Standard ist „Standard (sanftes Federn)“ – das bisherige Verhalten (0,8 s, leichtes Nachfedern, kurzer Zoom). Weitere: *Dezent* – Gleiten (0,6 s, Cubic-Ease ohne Federn/Zoom), Einblenden (0,5 s, Balken stehen an der Zielposition, Deckkraft 0→100 %), Mitführen (0,9 s, das Bild skaliert ruhig mit statt mit dem Fenster gestaucht zu werden), Weiche Kante (0,8 s, Innenkante läuft während der Bewegung über ~3,5 % weich aus); *Filmisch* – Kinovorhang (1,4 s, oben/links ~80 ms vor unten/rechts, Ease-out), Abblende (0,8 s, in die Balkenfarbe ab- und wieder aufblenden), Irisblende (1,0 s, Ellipse zieht sich zusammen, öffnet als abgerundetes Rechteck im neuen Format), Vignette (1,2 s, Abdunklung von den Ecken; nur mit dunklen Balkenfarben sinnvoll – die App weist darauf hin); *Verspielt* – Gummiband (1,1 s, kräftige gedämpfte Feder mit Zoom), Wischer (0,7 s, linke/obere Kante zuerst, Fenster kurz nicht zentriert; Richtung wie der Zuschauer sie sieht, auch gespiegelt), Jalousie (0,9 s, je Balken 4 zeitversetzt aufziehende Streifen); *Spektakulär* – Glitch (0,5 s, stufiges Springen zwischen altem und neuem Format mit versetzten Bildstreifen; Hinweis zur Fotosensibilität). **Dauer** per Schieberegler, je Übergang gespeichert (Doppelklick auf „Dauer“: Standardwert). **Balkenfarbe** (Standard Schwarz) gilt global für alle Balken, auch für die Ränder bei „Ganzes Bild“. **▶︎ Vorschau** spielt den Übergang nur in der App-Vorschau ab (aus → ein → aus, bzw. bei eingeschaltetem Passe-partout aktuelles → Vergleichsformat → aktuelles); der Stream bleibt unverändert. Ohne Live View wird dafür ein Testbild gezeigt. Ein neues Ziel mitten im Übergang startet am aktuellen Zustand (Abblende bei der aktuellen Dunkelheit; Einblenden/Jalousie/Glitch beim überwiegenden Format).
-  - Sichtbar sind die Kamera der gewählten Voreinstellung, „Preset A“, „Preset B“ und jede Kamera, die gerade genutzt wird. In der Videocall-App muss die passende Kamera „WebcamWizard …“ gewählt werden. Die App rendert nur für die gewählte und die gerade genutzten Kameras Bilder.
+  - **Passe-partout** (Schalter in Live-Kopf, Toolbar und Tab „Passe-partout“, ⌥⌘P, Standard aus) mit **Passe-partout-Format** im Format-Menü und im Tab „Passe-partout“ (feste Formate, Eigene Kamera A/B und „Eigenes …“; Standard 16:9, weiter/zurück mit ⌥⌘→/⌥⌘←): Die Kamera behält **immer** das gewählte Kameraformat und ihren Namen (z. B. „WebcamWizard 4:3“, 1440×1080); schwarze Balken lassen darin ein Fenster im Passe-partout-Format frei (z. B. 16:9 in 4:3 → Balken oben/unten; 4:3 in 16:9 → links/rechts). Für Eigene Kamera A/B gilt das eingegebene Verhältnis – ohne die Grenzen des Kameraformats. „Eigenes …“ nutzt die Felder Breite : Höhe im Tab „Passe-partout“ (bis 1.7.0 in Einstellungen › Ausgabe; „Eigenes Verhältnis bearbeiten …“ im Format-Menü öffnet den Tab; Dezimalkomma erlaubt, ⏎ übernimmt) für beliebige positive Verhältnisse, auch extreme wie 10:1, 1:8, 32:9 oder 2,76:1 (Standard 32:9); die Grenzen 1:4 bis 5,33:1 und die Pixelgrenzen betreffen nur Kameraformate, das Fenster ist nur mindestens 2 Pixel groß. Bei ungültiger Eingabe (0, leer, negativ) erscheint ein Hinweis und der letzte gültige Wert bleibt. Ist das Passe-partout-Format gleich dem Kameraformat, gibt es keine Balken. „Füllen“/„Ganzes Bild“ gilt für das Fenster zwischen den Balken. Das Passe-partout-Format ist immer sichtbar und wählbar, auch bei ausgeschaltetem Passe-partout – dann ändert sich am Stream nichts; so lässt sich der Übergang vorbereiten, der Schalter blendet die Balken dann animiert ein. Das Passe-partout gehört zum Bildinhalt, nicht zum Format: Ein-/Ausschalten und ein anderes Passe-partout-Format wirken **live** in der Kamera des gewählten Formats, auch während sie genutzt wird – die Balken erscheinen bzw. verschwinden zeitbasiert mit dem gewählten **Übergang** (siehe unten). Ein anderes Kameraformat gilt (wie bisher) erst für neu geöffnete Kameras. Die bisherige Einstellung „Grundformat“ (1.4) wird als Passe-partout-Format übernommen. Die Erweiterung ist dafür unverändert.
+  - **Übergang** (ab 1.5): Tab „Passe-partout“ (bis 1.7.0 im Tab „Freeze“), Abschnitt „Balken einblenden“, gilt für Ein-/Ausschalten und für den Wechsel des Passe-partout-Formats, im Stream und in der Vorschau. Standard ist „Standard (sanftes Federn)“ – das bisherige Verhalten (0,8 s, leichtes Nachfedern, kurzer Zoom). Weitere: *Dezent* – Gleiten (0,6 s, Cubic-Ease ohne Federn/Zoom), Einblenden (0,5 s, Balken stehen an der Zielposition, Deckkraft 0→100 %), Mitführen (0,9 s, das Bild skaliert ruhig mit statt mit dem Fenster gestaucht zu werden), Weiche Kante (0,8 s, Innenkante läuft während der Bewegung über ~3,5 % weich aus); *Filmisch* – Kinovorhang (1,4 s, oben/links ~80 ms vor unten/rechts, Ease-out), Abblende (0,8 s, in die Balkenfarbe ab- und wieder aufblenden), Irisblende (1,0 s, Ellipse zieht sich zusammen, öffnet als abgerundetes Rechteck im neuen Format), Vignette (1,2 s, Abdunklung von den Ecken; nur mit dunklen Balkenfarben sinnvoll – die App weist darauf hin); *Verspielt* – Gummiband (1,1 s, kräftige gedämpfte Feder mit Zoom), Wischer (0,7 s, linke/obere Kante zuerst, Fenster kurz nicht zentriert; Richtung wie der Zuschauer sie sieht, auch gespiegelt), Jalousie (0,9 s, je Balken 4 zeitversetzt aufziehende Streifen); *Spektakulär* – Glitch (0,5 s, stufiges Springen zwischen altem und neuem Format mit versetzten Bildstreifen; Hinweis zur Fotosensibilität). **Dauer** per Schieberegler, je Übergang gespeichert (Doppelklick auf „Dauer“: Standardwert). **Balkenfarbe** (Tab „Passe-partout“, bis 1.7.0 Einstellungen › Ausgabe; Standard Schwarz) gilt global für alle Balken, auch für die Ränder bei „Ganzes Bild“. **▶︎ Vorschau** spielt den Übergang nur in der App-Vorschau ab (aus → ein → aus, bzw. bei eingeschaltetem Passe-partout aktuelles → Vergleichsformat → aktuelles); der Stream bleibt unverändert. Ohne Live View wird dafür ein Testbild gezeigt. Ein neues Ziel mitten im Übergang startet am aktuellen Zustand (Abblende bei der aktuellen Dunkelheit; Einblenden/Jalousie/Glitch beim überwiegenden Format).
+  - Sichtbar sind die Kamera der gewählten Voreinstellung, „WebcamWizard Preset A (…)“, „… Preset B (…)“ und jede Kamera, die gerade genutzt wird. In der Videocall-App muss die passende Kamera „WebcamWizard …“ gewählt werden. Die App rendert nur für die gewählte und die gerade genutzten Kameras Bilder.
   - **Wechsel während eines Calls:** Eine Änderung gilt nur für neu geöffnete Kameras. Eine Kamera, die eine App gerade nutzt, bleibt unverändert – gleiches Format, gleicher Zuschnitt bzw. gleiche Ränder –, bis die App sie schließt; die App rendert für sie so lange eigene Bilder weiter (Hinweis „Außerdem in Benutzung“). Danach verschwindet sie bzw. übernimmt die neue Einstellung. Die Kamera für die neue Einstellung erscheint sofort.
   - **Name von A/B:** Der Name einer Kamera lässt sich in CoreMediaIO-Erweiterungen nicht ändern, solange sie existiert (`localizedName` ist schreibgeschützt, es gibt keine Namens-Eigenschaft). Ändert sich das Verhältnis von A oder B, wird die Kamera durch eine mit gleicher ID, neuem Format und neuem Namen ersetzt – sofort, wenn sie nicht genutzt wird, sonst sobald die App sie geschlossen hat. Manche Apps zeigen den neuen Namen/das neue Format erst nach erneutem Auswählen der Kamera oder einem Neustart.
   - Technik: Die App teilt der Erweiterung über eigene Eigenschaften des versteckten Eingangsgeräts das gewählte Format (`lcwf`) und Größe + Verhältnis von A und B (`lccs`, z. B. `A=1352x1080=5:4;B=2538x1080=2.35:1`) mit und liest dort, welche Kameras gerade genutzt werden (`lcst`). Die Bilder ordnet die Erweiterung über ihre Größe der Kamera zu.
@@ -128,8 +344,8 @@ bereit, kann das Bild **einfrieren** (Standbild oder kurze Schleife) und steuert
   - Spiegeln, wirkt auch auf die virtuelle Kamera.
   - Autofokus auslösen.
   - Belichtungskorrektur.
-- **Einstellungen (⌘,):**
-  - Erscheinungsbild: System, Hell oder Dunkel.
+- **Einstellungen (⌘,)** › Erscheinungsbild:
+  - Erscheinungsbild: System, Hell oder Dunkel (auch im Menü „Darstellung“).
   - Verschlusszeit als Winkel anzeigen. Bildfrequenz „Automatisch“ (Standard: aus Winkel und Zeit der Kamera abgeleitet, sonst zuletzt abgeleiteter Wert oder 25 fps) oder fest wählbar.
 - **Bedienung ohne Maus und Bewegung:** Ein angeklicktes Rad lässt sich mit ← und → verstellen. VoiceOver kann die Räder bedienen. „Bewegung reduzieren“ aus den macOS-Einstellungen wird beachtet.
 
@@ -279,5 +495,5 @@ Diagnose mit `lumix-probe` (die App vorher beenden, es darf nur eine App mit der
 | Rad grau mit Hinweis | Die Kamera lässt den Wert im aktuellen Modus nicht zu. Belichtungsmodus wechseln (Foto: Modus-Rad, Video: Menü Kreativ-Video). |
 | Wert springt zurück, orangener Hinweis | Die Kamera hat den Wert abgelehnt (z. B. außerhalb des erlaubten Bereichs). |
 | Webcam fehlt in der Quellen-Liste | Kamera-Zugriff für WebcamWizard erlauben (Systemeinstellungen → Datenschutz & Sicherheit → Kamera). Die eigenen „WebcamWizard …“-Kameras sind absichtlich ausgeblendet. |
-| „WebcamWizard …“ fehlt in Apps | Erweiterung installiert und erlaubt? App in /Programme? Videocall-App nach der Freigabe neu starten. Es erscheinen die Kamera der gewählten Voreinstellung sowie „Preset A“ und „Preset B“. |
+| „WebcamWizard …“ fehlt in Apps | Erweiterung installiert und erlaubt? App in /Programme? Videocall-App nach der Freigabe neu starten. Es erscheinen die Kamera der gewählten Voreinstellung sowie „WebcamWizard Preset A (…)“ und „… Preset B (…)“ (in der App: Eigene Kamera A/B). |
 | Logs der Erweiterung | `log stream --predicate 'subsystem == "com.lumixcam.LumixCam.CameraExtension"'` |

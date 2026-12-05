@@ -17,7 +17,7 @@ struct LogLine: Identifiable, Equatable {
     let id: Int
     let text: String
     var count = 1
-    var display: String { count > 1 ? "\(text) (×\(count))" : text }
+    var display: String { count > 1 ? "\(text) ×\(count)" : text }
 }
 
 /// Live preview state, kept separate from `AppModel` so 30 frames per second only redraw
@@ -28,6 +28,8 @@ final class PreviewState: ObservableObject {
     @Published var image: CGImage?
     /// What the virtual camera gets (bars, transition), drawn by its own preview renderer.
     @Published var output: PreviewFrame?
+    /// Alignment aid: live picture with the freeze laid over it (only while it is on).
+    @Published var alignment: AlignmentFrame?
     @Published var fps: Double = 0
 }
 
@@ -272,6 +274,11 @@ final class AppModel: ObservableObject {
         stopTransitionDemo()
         previewRenderer.passepartout = matte
         previewRenderer.wanted = target
+        guard !isPreview else {
+            renderer.passepartout = matte
+            renderer.wanted = target
+            return
+        }
         guard rendererReady else {
             // At start: the sink must know A/B too, or it would announce no custom cameras to
             // the extension until a setting changes (the periodic sync resends what it holds).
@@ -355,7 +362,9 @@ final class AppModel: ObservableObject {
         var label: String { self == .still ? "Standbild" : "Kurze Schleife" }
     }
     /// True while the virtual camera shows a freeze instead of the live picture.
-    @Published private(set) var freezeActive = false
+    @Published private(set) var freezeActive = false {
+        didSet { if freezeActive != oldValue { AlignmentAidController.shared.freezeChanged(active: freezeActive) } }
+    }
     /// Gallery entry shown right now (also a fresh freeze once saved under the same ID).
     @Published private(set) var activeFreezeID: UUID?
     @Published private(set) var activeFreezeIsLoop = false
@@ -382,7 +391,7 @@ final class AppModel: ObservableObject {
     }
     /// Transition into a freeze sent from the gallery (one setting for the whole gallery). On the
     /// first start with this setting it takes over the "back to live" transition.
-    @Published var galleryTransition = AppModel.storedGalleryTransition() {
+    @Published var galleryTransition: FreezeTransition {
         didSet {
             UserDefaults.standard.set(galleryTransition.kind.rawValue, forKey: "galleryTransitionKind")
             UserDefaults.standard.set(galleryTransition.duration, forKey: "galleryTransitionDuration")
@@ -502,8 +511,10 @@ final class AppModel: ObservableObject {
                                          effects: LiveEffectsController.shared.processor)
     /// Ring buffer of the last seconds (only while the loop freeze is chosen).
     private let recorder = LoopRecorder()
-    let webcam = WebcamController()
-    let freezes = FreezeLibrary()
+    let webcam: WebcamController
+    let freezes: FreezeLibrary
+    /// Preview/render model (`init(preview:)`): no camera, USB, webcam, sink, timers or installer.
+    let isPreview: Bool
     private var webcamFrames = 0
     private var webcamWindowStart = 0.0
     private var pumpTask: Task<Void, Never>?
@@ -515,8 +526,29 @@ final class AppModel: ObservableObject {
     /// `changingSize` for a newer one.
     private var sizeChange = 0
 
-    init() {
+    /// The real app model: finds the Lumix, connects the virtual camera, runs the timers.
+    convenience init() {
+        self.init(scenario: nil)
+    }
+
+    /// Model for previews and the offscreen render harness: shows `scenario` with a synthetic
+    /// picture and starts no hardware (no USB, camera, webcam, sink, timers, installer).
+    convenience init(preview scenario: PreviewScenario) {
+        self.init(scenario: scenario)
+    }
+
+    private init(scenario: PreviewScenario?) {
         let defaults = UserDefaults.standard
+        isPreview = scenario != nil
+        if let scenario {
+            webcam = WebcamController(preview: scenario)
+            freezes = FreezeLibrary(previewItems: scenario.galleryItems)
+            galleryTransition = FreezeTransition(kind: .crossfade, duration: 0.8)
+        } else {
+            webcam = WebcamController()
+            freezes = FreezeLibrary()
+            galleryTransition = Self.storedGalleryTransition()
+        }
         mirror = defaults.bool(forKey: "mirror")
         // Version 1.1 had one custom camera ("custom"): it becomes A, with its ratio.
         let storedAspect = defaults.string(forKey: "outputAspect").map { $0 == "custom" ? LumixCamShared.CustomSlot.a.key : $0 }
@@ -556,15 +588,41 @@ final class AppModel: ObservableObject {
         } else {
             barColor = .black
         }
-        loadAdjustments()
+        if let scenario {
+            // Fixed values instead of the stored ones (assignments in init skip the didSet writes).
+            mirror = false
+            outputAspect = scenario.outputAspect
+            outputFill = true
+            customRatioWidth = 5
+            customRatioHeight = 4
+            customBRatioWidth = 2.35
+            customBRatioHeight = 1
+            passepartout = scenario.passepartout
+            passepartoutFormat = scenario.passepartoutFormat
+            passepartoutTransition = .standard
+            transitionDurations = [:]
+            barColor = .black
+            freezeMode = scenario.freeze == .loop ? .loop : .still
+            loopSeconds = 3
+            freezeTransition = FreezeTransition(kind: .crossfade, duration: 0.8)
+            loopPlayback = LoopPlayback()
+            showAFArea = true
+            source = scenario.videoSource
+        } else {
+            loadAdjustments()
+        }
         publishOutputFormat()
         rendererReady = true
-        outputProfile = OutputProfile(rawValue: defaults.string(forKey: "outputProfile") ?? "") ?? .camera
+        outputProfile = scenario != nil ? .camera : OutputProfile(rawValue: defaults.string(forKey: "outputProfile") ?? "") ?? .camera
         renderer.mirror = mirror
         previewRenderer.mirror = mirror
         renderer.barColor = barColor
         previewRenderer.barColor = barColor
         applyTransition()
+        if let scenario {
+            showPreview(scenario)
+            return
+        }
         setUpSourcesAndFreeze()
 
         finder.onLog = { [weak self] in self?.append($0) }
@@ -698,6 +756,7 @@ final class AppModel: ObservableObject {
 
     /// Drops the current session and opens a fresh one; live view restarts on connect.
     func reconnect() {
+        guard !isPreview else { return }
         dropSession()
         finder.reconnect()
     }
@@ -811,9 +870,10 @@ final class AppModel: ObservableObject {
         stopPump()
         let stage = self.stage
         let recorder = self.recorder
-        let onFrame: @MainActor (CGImage, PreviewFrame?, Double?) -> Void = { [weak self] image, output, fps in
+        let onFrame: @MainActor (CGImage, PreviewFrame?, AlignmentFrame?, Double?) -> Void = { [weak self] image, output, aligned, fps in
             guard let self, self.isCurrent(camera, session), self.source == .lumix else { return }
             self.preview.image = image
+            self.showAlignment(aligned)
             // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
             if let output, stage.showsLive { self.preview.output = output }
             if let fps { self.preview.fps = fps }
@@ -851,13 +911,13 @@ final class AppModel: ObservableObject {
                     // Ring buffer for the loop freeze (only while chosen): the JPEG as it came.
                     recorder.add(jpeg: jpeg, width: decoded.width, height: decoded.height)
                     // LUT/adjustments, then (while live goes out) every target and the preview.
-                    let (image, output) = stage.live(decoded, jpeg: jpeg)
+                    let (image, output, aligned) = stage.live(decoded, jpeg: jpeg)
                     frames += 1
                     let now = ProcessInfo.processInfo.systemUptime
                     let elapsed = now - windowStart
                     let fps: Double? = elapsed >= 1 ? Double(frames) / elapsed : nil
                     if fps != nil { frames = 0; windowStart = now }
-                    await onFrame(image, output, fps)
+                    await onFrame(image, output, aligned, fps)
                 } catch {
                     if Task.isCancelled || error is CancellationError { return }
                     errors += 1
@@ -1370,20 +1430,25 @@ extension AppModel {
                 self.preview.output = frame
             }
         }
+        AlignmentAidController.shared.onChange = { [weak self] settings in
+            stage.alignment = settings
+            if settings == nil { self?.preview.alignment = nil }
+        }
         webcam.onLog = { [weak self] in self?.append($0) }
         freezes.onLog = { [weak self] in self?.append($0) }
         // Webcam frames (capture queue): ring buffer, stage, then the preview on the main actor.
         webcam.onFrame = { [weak self] raw in
             recorder.add(image: raw)
-            let (image, output) = stage.live(raw, jpeg: nil)
-            Task { @MainActor in self?.webcamFrame(image, output: output) }
+            let (image, output, aligned) = stage.live(raw, jpeg: nil)
+            Task { @MainActor in self?.webcamFrame(image, output: output, aligned: aligned) }
         }
         if let id = source.webcamID { webcam.start(id) }
     }
 
-    private func webcamFrame(_ image: CGImage, output: PreviewFrame?) {
+    private func webcamFrame(_ image: CGImage, output: PreviewFrame?, aligned: AlignmentFrame?) {
         guard source.webcamID != nil else { return }
         preview.image = image
+        showAlignment(aligned)
         // A live frame rendered just before a switch to a freeze/transition arrives late: drop it.
         if let output, stage.showsLive { preview.output = output }
         lastSourceFrameAt = Self.now()
@@ -1394,6 +1459,15 @@ extension AppModel {
             webcamFrames = 0
             webcamWindowStart = now
         }
+    }
+
+    /// Alignment frame from a live frame; a late one after the aid was switched off is dropped.
+    private func showAlignment(_ aligned: AlignmentFrame?) {
+        guard AlignmentAidController.shared.active else {
+            if preview.alignment != nil { preview.alignment = nil }
+            return
+        }
+        if let aligned { preview.alignment = aligned }
     }
 
     func configureRecorder() {
@@ -1410,6 +1484,7 @@ extension AppModel {
         stage.clearLive()
         recorder.clear()
         preview.image = nil
+        preview.alignment = nil
         preview.fps = 0
         if !freezeActive, !demoPlaying { preview.output = nil }
         switch new {
@@ -1491,14 +1566,14 @@ extension AppModel {
         activeFreezeID = nil
         activeFreezeIsLoop = false
         freezeTesting = true
+        AlignmentAidController.shared.freezeChanged(active: true, testing: true)
         freezeTestToken += 1
         let token = freezeTestToken
         append("Übergang testen: \(freezeTransition.kind.label)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self, self.freezeTesting, self.freezeTestToken == token else { return }
-            self.goLive()
             // Keep the button disabled until the transition has played.
-            let rest = self.freezeTransition.kind == .cut ? 0 : self.freezeTransition.duration
+            let rest = self.goLive()
             DispatchQueue.main.asyncAfter(deadline: .now() + rest) { [weak self] in
                 guard let self, self.freezeTestToken == token else { return }
                 self.freezeTesting = false
@@ -1523,15 +1598,27 @@ extension AppModel {
         }
     }
 
-    /// Back to the live picture (with the chosen transition).
-    func goLive() {
-        guard freezeActive else { return }
+    /// Back to the live picture (with the chosen transition). Returns how long the transition takes.
+    /// "Netz erholt sich": while "Verbindung bricht ein" runs, the recovery takes over from its
+    /// height and switches it off; else the connection first breaks down on the freeze (preroll).
+    @discardableResult
+    func goLive() -> Double {
+        guard freezeActive else { return 0 }
         let testing = freezeTesting
-        stage.showLive(transition: freezeTransition)
+        var transition = freezeTransition
+        if transition.kind == .recovery {
+            if let h = LiveEffectsController.shared.handOverBreakdown(duration: transition.duration) {
+                transition.fromHeight = h
+            } else {
+                transition.preroll = FreezeTransition.recoveryPreroll
+            }
+        }
+        stage.showLive(transition: transition)
         freezeActive = false
         activeFreezeID = nil
         activeFreezeIsLoop = false
         if !testing { append("Zurück zu Live") }
+        return transition.kind == .cut ? 0 : transition.duration + transition.preroll
     }
 
     /// A freeze or a gallery send takes over from a running transition test.
@@ -1554,6 +1641,37 @@ extension AppModel {
         append(items.count == 1 ? "Freeze „\(items[0].name)“ in den Papierkorb gelegt" : "\(items.count) Freezes in den Papierkorb gelegt")
     }
 
+    // MARK: Helpers for menus, shortcuts and the HUD
+
+    /// Passe-partout on/off (⌥⌘P).
+    func togglePassepartout() {
+        passepartout.toggle()
+    }
+
+    /// Passe-partout formats in the order of the picker: presets, custom cameras A/B, own ratio.
+    static var passepartoutFormatChoices: [String] {
+        LumixCamShared.presets.map(\.label) + LumixCamShared.CustomSlot.allCases.map(\.key) + [passepartoutCustomKey]
+    }
+
+    /// Next (`by: 1`) or previous (`by: -1`) passe-partout format, cyclic (⌥⌘→ / ⌥⌘←).
+    func stepPassepartoutFormat(by step: Int) {
+        let choices = Self.passepartoutFormatChoices
+        let index = choices.firstIndex(of: passepartoutFormat) ?? 0
+        let next = ((index + step) % choices.count + choices.count) % choices.count
+        passepartoutFormat = choices[next]
+    }
+
+    /// Sends the gallery freeze at `index` (0-based, order of the gallery; ⌃⌘1 … ⌃⌘9).
+    /// Indices without a freeze are ignored.
+    func sendGalleryFreeze(at index: Int) {
+        let items = freezes.items
+        guard items.indices.contains(index) else { return }
+        sendFreeze(items[index])
+    }
+
+    /// Kind of the current source for short status texts ("Lumix" / "Webcam").
+    var sourceKindLabel: String { source == .lumix ? "Lumix" : "Webcam" }
+
     /// Click in the preview: Lumix AF area, or a webcam's focus/exposure point.
     func previewTapped(x: Int, y: Int) {
         guard !freezeActive else { return }
@@ -1561,5 +1679,53 @@ extension AppModel {
         case .lumix: Task { await moveAFArea(x: x, y: y) }
         case .webcam: webcam.setPointOfInterest(x: x, y: y)
         }
+    }
+}
+
+// MARK: - Preview mode
+
+extension AppModel {
+    /// Fills the model with the scenario: camera values, log, gallery state and a synthetic
+    /// picture drawn by the model's own preview renderer (as in live operation). No hardware.
+    fileprivate func showPreview(_ scenario: PreviewScenario) {
+        // The shared controllers outlive one preview model: set them to the scenario's state.
+        let effects = LiveEffectsController.shared
+        effects.allOff()
+        for kind in scenario.effects where effects.settings[kind]?.enabled != true { effects.toggle(kind) }
+
+        let lumix = scenario.source == .lumix
+        if scenario.lumixConnected {
+            cameraName = PreviewScenario.cameraName
+            settings = scenario.lumixSettings
+            settingsRevision += 1
+            liveViewSizes = PreviewScenario.liveViewSizes
+            afArea = PreviewScenario.afArea
+            liveViewOn = lumix && scenario.liveViewOn
+        }
+        sinkConnected = scenario.sinkConnected
+        for line in scenario.logLines { append(line) }
+
+        let sourceDelivers = lumix ? liveViewOn : webcam.isRunning
+        guard sourceDelivers else {
+            AlignmentAidController.shared.freezeChanged(active: false)
+            return
+        }
+        let live = PreviewScenario.picture(variant: 0)
+        frameDimensions = CGSize(width: live.width, height: live.height)
+        // Through the stage like a source frame: adjustments, permanent effects, preview renderer
+        // (the sink is not connected, so nothing is sent).
+        let (image, output, _) = stage.live(live, jpeg: nil)
+        preview.image = image
+        preview.output = output
+        preview.fps = lumix ? 29.97 : 30
+        if let freeze = scenario.freeze {
+            let shown = freezes.items.first { $0.isLoop == (freeze == .loop) }
+            let frozen = PreviewScenario.picture(variant: 1)
+            preview.output = previewRenderer.renderPreview(LiveEffectsController.shared.processor.apply(adjuster.apply(frozen)))
+            freezeActive = true
+            activeFreezeID = shown?.id
+            activeFreezeIsLoop = freeze == .loop
+        }
+        AlignmentAidController.shared.freezeChanged(active: freezeActive)
     }
 }

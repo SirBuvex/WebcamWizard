@@ -284,6 +284,15 @@ final class LoopRecorder: @unchecked Sendable { // all state behind `lock`
 
 // MARK: - Output stage
 
+/// Live picture with the freeze laid over it (alignment aid, app preview only).
+struct AlignmentFrame {
+    /// Geometry of the live output preview (same format, crop, bars and mirroring as the stream).
+    let frame: PreviewFrame
+    /// 0 … 1, nil if it could not be measured.
+    let match: Double?
+    let mode: AlignmentMode
+}
+
 /// Everything between a source frame and the virtual camera: picks live or frozen content,
 /// blends during a live ↔ freeze transition, applies LUT/adjustments and renders every target
 /// (format, crop, passe-partout). Live frames drive the output while live is shown; a freeze
@@ -308,6 +317,9 @@ final class OutputStage: @unchecked Sendable {
         let seed: UInt64
         /// Strength of the "Schlechte Verbindung" transitions, fixed when the transition starts.
         let strength: Double
+        /// "Netz erholt sich": breakdown before it (included in `duration`), handed-over height.
+        var preroll = 0.0
+        var fromHeight: Double?
     }
 
     private let lock = NSLock()
@@ -322,11 +334,28 @@ final class OutputStage: @unchecked Sendable {
     private let transitions = FreezeTransitionRenderer()
     private let effects: LiveEffectsProcessor
     private var _loopPlayback = LoopPlayback()
+    /// Alignment aid (preview only): set while it is shown, nil else.
+    private var _alignment: AlignmentSettings?
+    /// Output preview of the freeze frame sent last (reference "Gesendetes Bild").
+    private var lastSentPreview: CGImage?
+    private let aligner = AlignmentRenderer()
+    private let alignLock = NSLock()
+    /// Decoded first/last frame of a loop (reference "Erstes/Letztes Bild"), raw like the clip.
+    private var alignRaw: (clip: UUID, index: Int, image: CGImage)?
+    /// Its output preview, re-rendered now and then so LUT and format changes show.
+    private var alignRendered: (clip: UUID, index: Int, at: Double, image: CGImage)?
 
     /// Turnaround of loop freezes (applies at once, also to a loop that is running).
     var loopPlayback: LoopPlayback {
         get { lock.withLock { _loopPlayback } }
         set { lock.withLock { _loopPlayback = newValue } }
+    }
+
+    /// Alignment aid in the app preview: while a freeze goes out (no transition running), every
+    /// live frame is also drawn by the preview renderer and the freeze laid over it. Never sent.
+    var alignment: AlignmentSettings? {
+        get { lock.withLock { _alignment } }
+        set { lock.withLock { _alignment = newValue } }
     }
 
     /// Output preview from the player (freeze and transitions). Called on the player queue.
@@ -345,15 +374,17 @@ final class OutputStage: @unchecked Sendable {
 
     /// A live frame of the active source (raw, before LUT). Returns the adjusted live image for
     /// the preview and, when live is what goes out right now, the output preview.
-    func live(_ raw: CGImage, jpeg: Data?) -> (image: CGImage, output: PreviewFrame?) {
-        let liveOut: Bool = lock.withLock {
+    /// While the alignment aid is on, also the live picture with the freeze laid over it.
+    func live(_ raw: CGImage, jpeg: Data?) -> (image: CGImage, output: PreviewFrame?, aligned: AlignmentFrame?) {
+        let (liveOut, align): (Bool, AlignmentJob?) = lock.withLock {
             lastLive = raw
             lastLiveJPEG = jpeg
-            if case .live = current, fade == nil { return true }
-            return false
+            if case .live = current, fade == nil { return (true, nil) }
+            guard let settings = _alignment, fade == nil, case .clip(let clip, _) = current else { return (false, nil) }
+            return (false, AlignmentJob(settings: settings, clip: clip, sent: lastSentPreview))
         }
         let image = adjuster.apply(raw)
-        guard liveOut else { return (image, nil) }
+        guard liveOut else { return (image, nil, align.flatMap { alignmentFrame(live: image, $0) }) }
         // Permanent effects only on what is sent (the "live" inset stays clean).
         let sent = effects.apply(image)
         let output: PreviewFrame? = renderLock.withLock {
@@ -363,7 +394,49 @@ final class OutputStage: @unchecked Sendable {
             for buffer in renderer.render(sent) { sink.send(buffer) }
             return previewRenderer.renderPreview(sent)
         }
-        return (image, output)
+        return (image, output, nil)
+    }
+
+    private struct AlignmentJob {
+        let settings: AlignmentSettings
+        let clip: FreezeClip
+        let sent: CGImage?
+    }
+
+    /// Live (adjusted, without permanent effects) drawn like the output, the freeze over it.
+    /// Runs on the source's frame thread, at preview size only, and never touches the sink or
+    /// `renderLock`: the stream is driven by the player timer meanwhile and does not wait for it.
+    private func alignmentFrame(live: CGImage, _ job: AlignmentJob) -> AlignmentFrame? {
+        guard let livePreview = previewRenderer.renderPreview(live),
+              let reference = alignmentReference(job) else { return nil }
+        let area = livePreview.imageRect.intersection(livePreview.windowRect)
+        guard let result = aligner.compose(live: livePreview.image, reference: reference, settings: job.settings,
+                                           area: area.isNull ? CGRect(x: 0, y: 0, width: 1, height: 1) : area)
+        else { return nil }
+        return AlignmentFrame(frame: PreviewFrame(image: result.image, imageRect: livePreview.imageRect,
+                                                  windowRect: livePreview.windowRect),
+                              match: result.match, mode: job.settings.mode)
+    }
+
+    /// The freeze picture to align to: the frame sent last, or the first/last frame of a loop
+    /// (decoded here once, so the player's decode cache is left alone).
+    private func alignmentReference(_ job: AlignmentJob) -> CGImage? {
+        let clip = job.clip
+        guard job.settings.reference != .current, clip.isLoop else { return job.sent }
+        let index = job.settings.reference == .first ? 0 : clip.frames.count - 1
+        let now = Self.now()
+        return alignLock.withLock { () -> CGImage? in
+            if let r = alignRendered, r.clip == clip.id, r.index == index, now - r.at < 0.5 { return r.image }
+            var raw = alignRaw.flatMap { $0.clip == clip.id && $0.index == index ? $0.image : nil }
+            if raw == nil, let decoded = FrameRenderer.decode(clip.frames[index]) {
+                raw = decoded
+                alignRaw = (clip.id, index, decoded)
+            }
+            // LUT and image adjustments like the output; no permanent effects (they are random per frame).
+            guard let raw, let preview = previewRenderer.renderPreview(adjuster.apply(raw)) else { return job.sent }
+            alignRendered = (clip.id, index, now, preview.image)
+            return preview.image
+        }
     }
 
     /// True while plain live goes out (no freeze, no transition running).
@@ -400,12 +473,14 @@ final class OutputStage: @unchecked Sendable {
         lock.withLock {
             if let t = transition, t.kind != .cut, t.duration > 0.01 {
                 // A transition interrupted by another starts from what is shown now (its target).
-                fade = Fade(from: current, start: Self.now(), duration: t.duration, kind: t.kind,
-                            seed: UInt64.random(in: .min ... .max), strength: FreezeTransition.connectionStrength)
+                fade = Fade(from: current, start: Self.now(), duration: t.duration + max(t.preroll, 0), kind: t.kind,
+                            seed: UInt64.random(in: .min ... .max), strength: FreezeTransition.connectionStrength,
+                            preroll: max(t.preroll, 0), fromHeight: t.fromHeight)
             } else {
                 fade = nil
             }
             current = content
+            lastSentPreview = nil
             startTimerLocked()
         }
         // First frame of the new content at once (a fresh freeze must not wait for a tick).
@@ -461,7 +536,8 @@ final class OutputStage: @unchecked Sendable {
         if let fade {
             let elapsed = max(now - fade.start, 0)
             frame = blend(image(of: fade.from, now: now, live: live, playback: playback), frame, progress: min(elapsed / fade.duration, 1),
-                          elapsed: elapsed, duration: fade.duration, kind: fade.kind, seed: fade.seed, strength: fade.strength)
+                          elapsed: elapsed, duration: fade.duration, kind: fade.kind, seed: fade.seed, strength: fade.strength,
+                          preroll: fade.preroll, fromHeight: fade.fromHeight)
         }
         guard let frame else { return }
         let adjusted = effects.apply(adjuster.apply(frame))
@@ -472,6 +548,7 @@ final class OutputStage: @unchecked Sendable {
             return .some(previewRenderer.renderPreview(adjusted))
         }
         guard let output else { return }
+        if fade == nil, let image = output?.image { lock.withLock { lastSentPreview = image } }
         onPreview?(output)
     }
 
@@ -479,7 +556,8 @@ final class OutputStage: @unchecked Sendable {
     /// counts as black. Works on the raw source picture, before LUT, format crop and passe-partout:
     /// the effects fill exactly the visible picture and the bars stay clean.
     private func blend(_ from: CGImage?, _ to: CGImage?, progress p: Double, elapsed: Double, duration: Double,
-                       kind: FreezeTransitionKind, seed: UInt64, strength: Double) -> CGImage? {
+                       kind: FreezeTransitionKind, seed: UInt64, strength: Double,
+                       preroll: Double = 0, fromHeight: Double? = nil) -> CGImage? {
         guard let reference = to ?? from else { return nil }
         let rect = CGRect(x: 0, y: 0, width: reference.width, height: reference.height)
         func fitted(_ image: CGImage?) -> CIImage {
@@ -493,7 +571,8 @@ final class OutputStage: @unchecked Sendable {
             return scaled.transformed(by: CGAffineTransform(translationX: dx, y: dy)).cropped(to: rect)
         }
         let result = transitions.render(kind, from: fitted(from), to: fitted(to), rect: rect,
-                                        progress: p, elapsed: elapsed, seed: seed, duration: duration, strength: strength)
+                                        progress: p, elapsed: elapsed, seed: seed, duration: duration, strength: strength,
+                                        preroll: preroll, fromHeight: fromHeight)
         return ciContext.createCGImage(result, from: rect, format: .BGRA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
     }
 }

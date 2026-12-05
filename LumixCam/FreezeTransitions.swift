@@ -13,7 +13,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
     case cut, crossfade, dip
     case swipe, zoomThrough, twirl, pixelate
     case glitch, flash, shatter, vhsRewind, badSignal
-    case frameDrops, rowRebuild, blockRebuild, lowResolution, datamosh, frozenRegions
+    case frameDrops, rowRebuild, blockRebuild, lowResolution, datamosh, frozenRegions, recovery
     var id: String { rawValue }
 
     var label: String {
@@ -36,6 +36,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .lowResolution: "Unscharf, dann schärfer"
         case .datamosh: "Datamosh"
         case .frozenRegions: "Teilbereiche eingefroren"
+        case .recovery: "Netz erholt sich"
         }
     }
 
@@ -48,7 +49,7 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .cut, .crossfade, .dip: .standard
         case .swipe, .zoomThrough, .twirl, .pixelate: .dynamic
         case .glitch, .flash, .shatter, .vhsRewind, .badSignal: .spectacular
-        case .frameDrops, .rowRebuild, .blockRebuild, .lowResolution, .datamosh, .frozenRegions: .connection
+        case .frameDrops, .rowRebuild, .blockRebuild, .lowResolution, .datamosh, .frozenRegions, .recovery: .connection
         }
     }
 
@@ -68,10 +69,11 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
         case .badSignal: "Wie eine wackelige Videocall-Verbindung: Das Bild stockt und springt, zerfällt dann in grobe Blöcke und wird sauber zum neuen Bild."
         case .frameDrops: "Das Bild hängt kurz, dann kommt das neue stockend: fehlende und doppelte Bilder, kurze Hänger, ruckelnde Bildrate, die sich zum Ende fängt."
         case .rowRebuild: "Das Bild hängt, dann baut sich das neue ruckweise von oben nach unten auf; darunter bleibt das alte stehen."
-        case .blockRebuild: "Das Bild hängt, dann springen Makroblöcke in zufälliger Reihenfolge auf das neue Bild, einige kurz mit falscher Farbe."
+        case .blockRebuild: "Das Bild hängt, dann kommt das neue Bild Slice für Slice (Makroblock-Zeilen, grob von oben nach unten, einzelne verspätet) – unscharf und komprimiert, dann wird es scharf."
         case .lowResolution: "Das Bild hängt, dann kommt das neue grob und matschig und wird in wenigen Stufen scharf – wie bei knapper Bandbreite."
         case .datamosh: "Das Bild hängt, dann verschmiert die Bewegung des neuen Bilds die Pixel des alten, bis ein sauberes Bild alles ersetzt."
         case .frozenRegions: "Das Bild hängt, dann kommt das neue – nur einige Rechtecke bleiben noch alt und lösen sich nacheinander."
+        case .recovery: "Wie ein Netz, das sich erholt: Das Bild hängt, ein Keyframe bringt das neue Bild klein und voller Kompressionsartefakte, dann wird es in sichtbaren Stufen bis zur vollen Schärfe besser. Zurück zu Live bricht das Netz vorher im Freeze ein (Vorlauf) – oder übernimmt einen laufenden „Verbindung bricht ein“ und schaltet ihn aus."
         }
     }
 }
@@ -79,7 +81,22 @@ enum FreezeTransitionKind: String, CaseIterable, Identifiable {
 struct FreezeTransition: Equatable {
     var kind: FreezeTransitionKind
     var duration: Double
+    /// "Netz erholt sich" back to live: seconds the connection first breaks down on the freeze
+    /// (added before `duration`; 0: none). Set per switch, not stored here.
+    var preroll = 0.0
+    /// "Netz erholt sich" taking over a running "Verbindung bricht ein": the height (lines) it was
+    /// at; the recovery starts from there (no preroll). Set per switch.
+    var fromHeight: Double?
     static let durationRange = 0.1 ... 3.0
+
+    /// Length of the breakdown before "Netz erholt sich" (Freeze → Live), stored.
+    static let recoveryPrerollKey = "freezeRecoveryPreroll"
+    static let recoveryPrerollRange = 0.0 ... 8.0
+    static let recoveryPrerollDefault = 3.0
+    static var recoveryPreroll: Double {
+        min(max(UserDefaults.standard.object(forKey: recoveryPrerollKey) as? Double ?? recoveryPrerollDefault,
+                recoveryPrerollRange.lowerBound), recoveryPrerollRange.upperBound)
+    }
 
     /// Strength of the "Schlechte Verbindung" transitions (0 subtle and realistic … 1 exaggerated),
     /// one setting for the whole group, read when a transition starts.
@@ -114,17 +131,23 @@ final class FreezeTransitionRenderer {
     private var osdCache: (height: CGFloat, image: CIImage)?
     /// State of the running "Schlechte Verbindung" transition (hang picture, shown frame, feedback).
     fileprivate var connection: ConnectionRun?
+    /// Datamosh options for the next run (nil: the stored ones, `DatamoshOptions.current`).
+    var datamoshOptions: DatamoshOptions?
 
     /// One frame: `from` and `to` cover `rect` (origin 0,0) exactly; `progress` 0 … 1 (linear),
     /// `elapsed` seconds since the start (for effects with their own rhythm), `seed` per transition,
     /// `duration` of the whole transition, `strength` 0 … 1 (only the "Schlechte Verbindung" group).
+    /// `preroll`, `fromHeight`: only "Netz erholt sich" (see `FreezeTransition`); `duration`
+    /// includes the preroll.
     /// Call the frames of one transition in order: some effects keep state between frames.
     func render(_ kind: FreezeTransitionKind, from a: CIImage, to b: CIImage, rect: CGRect,
-                progress: Double, elapsed: Double, seed: UInt64, duration: Double = 1, strength: Double = 0.5) -> CIImage {
+                progress: Double, elapsed: Double, seed: UInt64, duration: Double = 1, strength: Double = 0.5,
+                preroll: Double = 0, fromHeight: Double? = nil) -> CIImage {
         let p = Self.clamp01(progress)
         if kind.category == .connection {
             return renderConnection(kind, from: a, to: b, rect: rect, progress: p, elapsed: elapsed, seed: seed,
-                                    duration: max(duration, 0.1), strength: Self.clamp01(strength)).cropped(to: rect)
+                                    duration: max(duration, 0.1), strength: Self.clamp01(strength),
+                                    preroll: max(preroll, 0), fromHeight: fromHeight).cropped(to: rect)
         }
         connection = nil
         let out: CIImage
@@ -144,7 +167,7 @@ final class FreezeTransitionRenderer {
         case .shatter: out = shatter(a, b, rect, p, seed: seed)
         case .vhsRewind: out = vhsRewind(a, b, rect, p, elapsed: elapsed, seed: seed)
         case .badSignal: out = badSignal(a, b, rect, p, elapsed: elapsed, seed: seed)
-        case .frameDrops, .rowRebuild, .blockRebuild, .lowResolution, .datamosh, .frozenRegions: out = b
+        case .frameDrops, .rowRebuild, .blockRebuild, .lowResolution, .datamosh, .frozenRegions, .recovery: out = b
         }
         return out.cropped(to: rect)
     }
@@ -591,12 +614,423 @@ final class FreezeTransitionRenderer {
     }
 }
 
+// MARK: - Realistic video call (codec, timeline)
+
+/// The look of a real video call at low bandwidth: the picture is scaled down to the rung the
+/// call sends at, really JPEG-encoded at a low quality (8×8 blocks, ringing, banding and – Apple's
+/// encoder subsamples the chroma at low qualities – colour bleeding come from the codec itself),
+/// slightly deblocked like H.264 (smeared rather than blocky) and scaled up bilinearly.
+/// Only the small picture is encoded (at most ~1 MP), never the full frame.
+enum CallCodec {
+    static let context = CIContext(options: [.cacheIntermediates: false])
+    static let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    /// Height (lines) that stands for "full resolution" (never scaled).
+    static let full = 100_000.0
+    /// Rungs a call steps through (picture height in lines); also the ladder of "Schlechte Auflösung".
+    static let ladder: [Double] = [1080, 720, 540, 432, 360, 288, 240, 180, 144, 108]
+
+    /// JPEG quality a call reaches at a rung (lower rungs come with a coarser quantiser too).
+    static func quality(height h: Double) -> Double {
+        let table: [(Double, Double)] = [(108, 0.08), (144, 0.1), (180, 0.13), (270, 0.2), (360, 0.28), (540, 0.45), (720, 0.6), (1080, 0.8)]
+        if h <= table[0].0 { return table[0].1 }
+        for i in 1 ..< table.count where h <= table[i].0 {
+            let (h0, q0) = table[i - 1], (h1, q1) = table[i]
+            return q0 + (q1 - q0) * (log(h) - log(h0)) / (log(h1) - log(h0))
+        }
+        return table[table.count - 1].1
+    }
+
+    /// `img` covers `r` (origin 0, 0). `height`: lines the call sends (≥ r.height: full size),
+    /// `quality` 0 … 1 (≥ 0.95: no compression).
+    static func degrade(_ img: CIImage, _ r: CGRect, height: Double, quality q: Double) -> CIImage {
+        let f = min(height / r.height, 1)
+        if f >= 0.98, q >= 0.95 { return img }
+        let w = f >= 0.98 ? r.width : max((r.width * f).rounded(), 16)
+        let h = f >= 0.98 ? r.height : max((r.height * f).rounded(), 16)
+        let sr = CGRect(x: 0, y: 0, width: w, height: h)
+        var small = img
+        if f < 0.98 {
+            small = img.applyingFilter("CILanczosScaleTransform", parameters: [
+                kCIInputScaleKey: h / r.height, kCIInputAspectRatioKey: (w / r.width) / (h / r.height),
+            ])
+            small = small.transformed(by: CGAffineTransform(translationX: -small.extent.minX, y: -small.extent.minY))
+                .clampedToExtent().cropped(to: sr)
+        }
+        if q < 0.95 {
+            if w * h <= 1_100_000,
+               let data = context.jpegRepresentation(of: small, colorSpace: space, options: [
+                   CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): max(q, 0.01),
+               ]),
+               let decoded = CIImage(data: data) {
+                small = decoded.transformed(by: CGAffineTransform(translationX: -decoded.extent.minX, y: -decoded.extent.minY))
+            } else {
+                // Too big to encode every frame: soften like a coarser quantiser.
+                small = small.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: (1 - q) * 3 * h / 1080])
+                    .cropped(to: sr)
+            }
+            // H.264 deblocking: block edges smear instead of standing out.
+            small = small.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.45]).cropped(to: sr)
+        }
+        if f >= 0.98 { return small.cropped(to: r) }
+        return small.clampedToExtent()
+            .transformed(by: CGAffineTransform(scaleX: r.width / w, y: r.height / h))
+            .cropped(to: r)
+    }
+
+    /// Owned copy of a picture (a frame to hang on must not point into a capture pool).
+    static func snapshot(_ img: CIImage, _ r: CGRect) -> CIImage {
+        guard let cg = context.createCGImage(img, from: r, format: .BGRA8, colorSpace: space) else { return img }
+        return CIImage(cgImage: cg)
+    }
+}
+
+/// Timeline of a struggling call, drawn from a seed: every run looks different (number and length
+/// of the drops, length of the long hang, which rungs and when, slice layout, tempo ±25 %), always
+/// within the ranges of docs/verbindung-design.md. Times in seconds from the start.
+struct CallScript {
+    struct Step {
+        var at: Double
+        var height: Double
+        var quality: Double
+    }
+
+    /// A run of macroblocks in raster order (share of the picture, 0 … 1) arriving at `arrive`.
+    struct Slice {
+        var arrive: Double
+        var from: Double
+        var to: Double
+    }
+
+    /// The keyframe after a hang arrives slice by slice; the rest still shows the hung picture.
+    struct Rebuild {
+        var start: Double
+        var end: Double
+        /// Rung of the new picture (macroblocks are 16 lines of it).
+        var stageHeight: Double
+        var slices: [Slice]
+        /// Error concealment: the hung picture drifts a little in the first frames (1080p pixels).
+        var drift: CGVector
+        var driftUntil: Double
+    }
+
+    var duration: Double = 0
+    var hangs: [ClosedRange<Double>] = []
+    var steps: [Step] = []
+    var rebuilds: [Rebuild] = []
+    /// Short quality dips (motion, keyframe pumping).
+    var pumps: [ClosedRange<Double>] = []
+    var seed: UInt64
+
+    static let frame = 1.0 / 30
+
+    func hang(at t: Double) -> Int? { hangs.firstIndex { $0.contains(t) } }
+    func step(at t: Double) -> Step { steps.last { $0.at <= t } ?? Step(at: 0, height: CallCodec.full, quality: 1) }
+    func rebuild(at t: Double) -> Rebuild? { rebuilds.first { t >= $0.start && t < $0.end } }
+    var endHeight: Double { steps.last?.height ?? CallCodec.full }
+
+    /// Quality at `t`: the step's value, flickering per frame by ±0.04, dipping in a pump.
+    func quality(at t: Double) -> Double {
+        let s = step(at: t)
+        guard s.quality < 0.95 else { return s.quality }
+        var rng = SplitMix64(seed: seed ^ (UInt64(max(t, 0) * 30) &* 0x9E37_79B9_7F4A_7C15))
+        var q = s.quality + 0.04 * rng.signed()
+        if pumps.contains(where: { $0.contains(t) }) { q -= 0.1 }
+        return min(max(q, 0.05), 0.94)
+    }
+
+    /// All times multiplied by `k`.
+    func scaled(by k: Double) -> CallScript {
+        var c = self
+        c.duration *= k
+        c.hangs = hangs.map { ($0.lowerBound * k) ... ($0.upperBound * k) }
+        c.pumps = pumps.map { ($0.lowerBound * k) ... ($0.upperBound * k) }
+        c.steps = steps.map { Step(at: $0.at * k, height: $0.height, quality: $0.quality) }
+        c.rebuilds = rebuilds.map { rb in
+            var r = rb
+            r.start *= k; r.end *= k; r.driftUntil *= k
+            r.slices = rb.slices.map { Slice(arrive: $0.arrive * k, from: $0.from, to: $0.to) }
+            return r
+        }
+        return c
+    }
+
+    /// `other` appended at `t` (its steps, hangs, … shifted).
+    mutating func append(_ other: CallScript, at t: Double) {
+        hangs += other.hangs.map { ($0.lowerBound + t) ... ($0.upperBound + t) }
+        pumps += other.pumps.map { ($0.lowerBound + t) ... ($0.upperBound + t) }
+        steps += other.steps.map { Step(at: $0.at + t, height: $0.height, quality: $0.quality) }
+        rebuilds += other.rebuilds.map { rb in
+            var r = rb
+            r.start += t; r.end += t; r.driftUntil += t
+            r.slices = rb.slices.map { Slice(arrive: $0.arrive + t, from: $0.from, to: $0.to) }
+            return r
+        }
+        duration = max(duration, t + other.duration)
+    }
+
+    /// Tempo of one run: 0.75 … 1.3.
+    static func tempo(_ rng: inout SplitMix64) -> Double { 0.75 + 0.55 * rng.unit() }
+
+    /// Rungs strictly between two heights: a random choice of `count` of them (WebRTC steps by 3/4
+    /// and 2/3, sometimes two rungs at once), ordered from `a` towards `b`.
+    static func rungs(from a: Double, to b: Double, count: ClosedRange<Int>, rng: inout SplitMix64) -> [Double] {
+        let lo = min(a, b), hi = max(a, b)
+        var between = CallCodec.ladder.filter { $0 > lo * 1.05 && $0 < hi * 0.95 }
+        let n = min(count.lowerBound + Int(rng.unit() * Double(count.count)), between.count)
+        var picked: [Double] = []
+        for _ in 0 ..< n {
+            let i = min(Int(rng.unit() * Double(between.count)), between.count - 1)
+            picked.append(between.remove(at: i))
+        }
+        return a > b ? picked.sorted(by: >) : picked.sorted()
+    }
+
+    /// The keyframe after a hang, arriving in 5 … 16 slices, 1–3 per frame, roughly top to bottom;
+    /// 1–3 slices are lost and come 2–6 frames late. `frame`: seconds per frame.
+    static func rebuild(start: Double, stageHeight: Double, strength s: Double, frame: Double, rng: inout SplitMix64) -> Rebuild {
+        let n = 5 + Int(rng.unit() * (5 + 6 * s))
+        let weights = (0 ..< n).map { _ in 0.35 + rng.unit() }
+        let total = weights.reduce(0, +)
+        var slices: [Slice] = []
+        var acc = 0.0, frameIndex = 1, inFrame = 0, perFrame = 1 + Int(rng.unit() * 3)
+        for wgt in weights {
+            slices.append(Slice(arrive: start + Double(frameIndex) * frame, from: acc / total, to: (acc + wgt) / total))
+            acc += wgt
+            inFrame += 1
+            if inFrame >= perFrame { frameIndex += 1; inFrame = 0; perFrame = 1 + Int(rng.unit() * 3) }
+        }
+        let lost = 1 + Int(rng.unit() * (1 + 2 * s))
+        for _ in 0 ..< lost {
+            let i = min(Int(rng.unit() * Double(n)), n - 1)
+            slices[i].arrive += Double(2 + Int(rng.unit() * 5)) * frame
+        }
+        let end = (slices.map(\.arrive).max() ?? start) + frame * 0.5
+        let drift = rng.unit() < 0.5 ? CGVector(dx: rng.signed() * (1 + 3 * rng.unit()), dy: rng.signed() * 2) : .zero
+        return Rebuild(start: start, end: end, stageHeight: stageHeight, slices: slices, drift: drift, driftUntil: start + 3 * frame)
+    }
+
+    /// "Verbindung bricht ein": short drops (3–6, 2–5 frames each, irregular), a little stutter,
+    /// the long hang (20–45 frames), then the keyframe a rung or two lower (often slice by slice)
+    /// and further rungs down to `target`, with single drops in between. `episode`: then it stays
+    /// down for a while (quality pumping) and recovers to full (one burst of the effect).
+    static func breakdown(seed: UInt64, strength s: Double, to target: Double, episode: Bool) -> CallScript {
+        var rng = SplitMix64(seed: seed ^ 0xB4EA_4D0E_0000_0001)
+        var c = CallScript(seed: seed)
+        let k = tempo(&rng), fr = frame
+        c.steps.append(Step(at: 0, height: CallCodec.full, quality: 1))
+        var t = (0.1 + 0.3 * rng.unit()) * k
+        // 1. Short drops; the quantiser gets coarser meanwhile (skin smoother, slight ringing).
+        let drops = 3 + Int(rng.unit() * (1.5 + 2.5 * s))
+        let qpRise = t + (0.5 + 0.5 * rng.unit()) * k
+        for _ in 0 ..< drops {
+            let len = Double(2 + Int(rng.unit() * 4)) * fr
+            c.hangs.append(t ... t + len)
+            t += len + Double(4 + Int(rng.unit() * 12)) * fr * k
+        }
+        c.steps.append(Step(at: min(qpRise, t), height: CallCodec.full, quality: 0.75 - 0.1 * rng.unit()))
+        // 2. Stutter: 15 or 10 fps for a moment.
+        if rng.unit() < 0.75 {
+            let period = rng.unit() < 0.6 ? 2 : 3
+            let end = t + (0.3 + 0.4 * rng.unit()) * k
+            while t < end {
+                c.hangs.append((t + fr * 0.5) ... (t + fr * (Double(period) - 0.5)))
+                t += Double(period) * fr
+            }
+        }
+        // 3. The long hang: waiting for the keyframe.
+        t += Double(2 + Int(rng.unit() * 4)) * fr
+        let long = Double(20 + Int(rng.unit() * 12 + 13 * s)) * fr
+        c.hangs.append(t ... t + long)
+        t += long
+        // 4. Keyframe a rung or two lower, then down to the target.
+        var down = rungs(from: 1080, to: target, count: 1 ... 3, rng: &rng)
+        down.append(target)
+        let first = down.removeFirst()
+        c.steps.append(Step(at: t, height: first, quality: CallCodec.quality(height: first) - 0.06))
+        c.steps.append(Step(at: t + (0.3 + 0.3 * rng.unit()) * k, height: first, quality: CallCodec.quality(height: first)))
+        if rng.unit() < 0.55 + 0.35 * s {
+            c.rebuilds.append(rebuild(start: t, stageHeight: first, strength: s, frame: fr, rng: &rng))
+        }
+        for h in down {
+            let gap = (0.9 + 1.1 * rng.unit()) * k
+            let u = t + (0.4 + 0.5 * rng.unit()) * gap
+            if rng.unit() < 0.4 + 0.4 * s {
+                c.hangs.append(u ... u + Double(2 + Int(rng.unit() * 3)) * fr)
+            }
+            t += gap
+            c.steps.append(Step(at: t, height: h, quality: CallCodec.quality(height: h) - 0.05))
+            c.steps.append(Step(at: t + (0.3 + 0.3 * rng.unit()) * k, height: h, quality: CallCodec.quality(height: h)))
+        }
+        guard episode else {
+            c.duration = t + (0.4 + 0.3 * rng.unit()) * k
+            return c
+        }
+        // 5. Down for a while: quality pumping, now and then a drop.
+        let plateau = (1.5 + 2.5 * rng.unit() + 1.5 * s) * k
+        var u = t + 0.4 + 0.4 * rng.unit()
+        while u < t + plateau - 0.3 {
+            if rng.unit() < 0.3 {
+                c.hangs.append(u ... u + Double(2 + Int(rng.unit() * 3)) * fr)
+            } else {
+                c.pumps.append(u ... u + Double(5 + Int(rng.unit() * 6)) * fr)
+            }
+            u += (0.8 + 1.6 * rng.unit()) * k
+        }
+        t += plateau
+        // 6. Recovery (sometimes after one more hang and a keyframe).
+        let hang = rng.unit() < 0.4 ? Double(8 + Int(rng.unit() * 12)) * fr : 0
+        c.append(recovery(seed: seed ^ 0x4EC0_7E41_0000_0002, strength: s, from: target, hang: hang, rebuild: hang > 0 ? 0.7 : 0), at: t)
+        return c
+    }
+
+    /// Network recovering from `h0` lines: (optionally a hang and a keyframe, slice by slice with
+    /// probability `rebuild`) the quality creeps up at this rung, then rungs up in visible jumps
+    /// (0.6 … 1.0 s apart, each a little soft at first), finally full and clean.
+    static func recovery(seed: UInt64, strength s: Double, from h0: Double, hang: Double, rebuild chance: Double) -> CallScript {
+        var rng = SplitMix64(seed: seed ^ 0x4EC0_7E41_0000_0001)
+        var c = CallScript(seed: seed)
+        let k = tempo(&rng), fr = frame
+        var t = 0.0
+        if hang > 0 {
+            c.hangs.append(0 ... hang)
+            t = hang
+        }
+        c.steps.append(Step(at: 0, height: h0, quality: CallCodec.quality(height: h0) - 0.07))
+        if rng.unit() < chance {
+            c.rebuilds.append(rebuild(start: t, stageHeight: h0, strength: s, frame: fr, rng: &rng))
+        }
+        c.steps.append(Step(at: t + (0.3 + 0.4 * rng.unit()) * k, height: h0, quality: CallCodec.quality(height: h0) + 0.06))
+        t += (0.6 + 0.5 * rng.unit()) * k
+        for h in rungs(from: h0, to: 1080, count: 1 ... 3, rng: &rng) {
+            c.steps.append(Step(at: t, height: h, quality: CallCodec.quality(height: h) - 0.07))
+            c.steps.append(Step(at: t + (0.25 + 0.2 * rng.unit()) * k, height: h, quality: CallCodec.quality(height: h) + 0.05))
+            let gap = (0.6 + 0.4 * rng.unit()) * k
+            if rng.unit() < 0.25 {
+                let u = t + gap * (0.5 + 0.3 * rng.unit())
+                c.hangs.append(u ... u + 2 * fr)
+            }
+            t += gap
+        }
+        c.steps.append(Step(at: t, height: CallCodec.full, quality: 0.8))
+        let clean = t + (0.25 + 0.2 * rng.unit()) * k
+        c.steps.append(Step(at: clean, height: CallCodec.full, quality: 1))
+        c.duration = clean + fr
+        return c
+    }
+
+    /// "Neuaufbau in Blöcken" within `d` seconds: hang on the old picture, the keyframe slice by
+    /// slice (about 45 % of the time, a low rung, heavily compressed), then one or two rungs up to
+    /// the clean picture at ~90 %.
+    static func blocks(seed: UInt64, strength s: Double, duration d: Double) -> CallScript {
+        var rng = SplitMix64(seed: seed ^ 0xB10C_5EED_0000_0001)
+        var c = CallScript(seed: seed)
+        let k = tempo(&rng)
+        let hang = d * (0.1 + 0.08 * s) * k
+        c.hangs.append(0 ... hang)
+        let stage = CallCodec.ladder.min { abs($0 - 360 * pow(0.5, s)) < abs($1 - 360 * pow(0.5, s)) } ?? 270
+        let span = d * (0.35 + 0.15 * rng.unit())
+        // Frame time so the slices fill the span (about 10 frames incl. the late ones).
+        var rb = rebuild(start: hang, stageHeight: stage, strength: s, frame: span / 11, rng: &rng)
+        rb.end = min(rb.end, d * 0.8)
+        c.rebuilds.append(rb)
+        c.steps.append(Step(at: 0, height: stage, quality: CallCodec.quality(height: stage) - 0.06))
+        let rest = d * 0.9 - rb.end
+        let ups = rungs(from: stage, to: 1080, count: 1 ... 2, rng: &rng)
+        var t = rb.end
+        c.steps.append(Step(at: t, height: stage, quality: CallCodec.quality(height: stage) + 0.06))
+        for (i, h) in ups.enumerated() {
+            t = rb.end + rest * Double(i + 1) / Double(ups.count + 1) * (0.85 + 0.3 * rng.unit())
+            c.steps.append(Step(at: t, height: h, quality: CallCodec.quality(height: h)))
+        }
+        c.steps.append(Step(at: d * 0.9, height: CallCodec.full, quality: 1))
+        c.duration = d
+        return c
+    }
+}
+
+/// Plays a `CallScript` on a running picture (keeps the hung picture between frames).
+final class CallStream {
+    let script: CallScript
+    private var held: CIImage?
+    private var heldHang = -1
+    /// Height and quality of the last frame (for a recovery that follows).
+    private(set) var lastHeight = CallCodec.full
+
+    /// `initialHeld`: picture for a hang starting at 0 (the old picture of a transition).
+    init(script: CallScript, initialHeld: CIImage? = nil) {
+        self.script = script
+        if let initialHeld, script.hang(at: 0) == 0 {
+            held = initialHeld
+            heldHang = 0
+        }
+    }
+
+    var duration: Double { script.duration }
+
+    /// `height`: instead of the script's rung (gliding height); the quality follows it, the
+    /// script's flicker and pumps stay.
+    func frame(_ live: CIImage, _ r: CGRect, t: Double, height override: Double? = nil) -> CIImage {
+        let step = script.step(at: t)
+        let h = override ?? step.height
+        let q = override.map { min(max(CallCodec.quality(height: $0) + script.quality(at: t) - step.quality, 0.05), 0.94) }
+            ?? script.quality(at: t)
+        lastHeight = h
+        if let k = script.hang(at: t) {
+            if heldHang != k || held == nil || held?.extent != r {
+                held = CallCodec.snapshot(CallCodec.degrade(live, r, height: h, quality: q), r)
+                heldHang = k
+            }
+            if let held { return held }
+        }
+        let out = CallCodec.degrade(live, r, height: h, quality: q)
+        guard let rb = script.rebuild(at: t), let held, held.extent == r else { return out }
+        return Self.compose(new: out, old: held, rb, r, t: t)
+    }
+
+    /// The slices that arrived show the new picture, the rest the hung one (hard edges on the
+    /// macroblock grid: a slice ends in the middle of a row).
+    static func compose(new: CIImage, old: CIImage, _ rb: CallScript.Rebuild, _ r: CGRect, t: Double) -> CIImage {
+        let mb = max((r.height * 16 / min(rb.stageHeight, r.height)).rounded(), 4)
+        let cols = Int(ceil(r.width / mb)), rows = Int(ceil(r.height / mb))
+        let total = cols * rows
+        var mask = CIImage(color: .black).cropped(to: r)
+        func add(_ rect: CGRect) {
+            let c = rect.intersection(r)
+            if !c.isEmpty { mask = CIImage(color: .white).cropped(to: c).composited(over: mask) }
+        }
+        func rowRect(_ row: Int, _ c0: Int, _ c1: Int, rowsDown: Int = 1) -> CGRect {
+            CGRect(x: r.minX + CGFloat(c0) * mb, y: r.maxY - CGFloat(row + rowsDown) * mb,
+                   width: CGFloat(c1 - c0) * mb, height: CGFloat(rowsDown) * mb)
+        }
+        for sl in rb.slices where sl.arrive <= t {
+            let a = Int((sl.from * Double(total)).rounded()), b = Int((sl.to * Double(total)).rounded())
+            guard b > a else { continue }
+            let ra = a / cols, ca = a % cols, rb2 = b / cols, cb = b % cols
+            if ra == rb2 {
+                add(rowRect(ra, ca, cb))
+            } else {
+                add(rowRect(ra, ca, cols))
+                if rb2 - ra - 1 > 0 { add(rowRect(ra + 1, 0, cols, rowsDown: rb2 - ra - 1)) }
+                if cb > 0 { add(rowRect(rb2, 0, cb)) }
+            }
+        }
+        var stale = old
+        if t < rb.driftUntil, rb.drift != .zero {
+            let u = r.height / 1080
+            stale = old.clampedToExtent().transformed(by: CGAffineTransform(translationX: (rb.drift.dx * u).rounded(), y: (rb.drift.dy * u).rounded()))
+                .cropped(to: r)
+        }
+        return new.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: stale, kCIInputMaskImageKey: mask])
+            .cropped(to: r)
+    }
+}
+
 // MARK: - Bad connection ("Schlechte Verbindung")
 
 /// One running transition of the "Schlechte Verbindung" group (kept between its frames).
 /// Modelled on real video-call artefacts: a lost packet freezes the picture until the next
 /// keyframe (every transition starts with that hang); then the picture comes back the way a
-/// struggling decoder delivers it – stuttering, in rows or blocks, at low resolution, smeared by
+/// struggling decoder delivers it – stuttering, in rows or slices, at low resolution, smeared by
 /// motion vectors on the wrong reference (datamosh) or with patches that are not refreshed yet.
 fileprivate final class ConnectionRun {
     let seed: UInt64
@@ -604,19 +1038,33 @@ fileprivate final class ConnectionRun {
     let strength: Double
     /// The old picture at the start: the hang every transition of the group begins with.
     let held: CIImage
+    /// Per run: tempo and structure differ every time (0.75 … 1.3, and a second free number).
+    let tempo: Double
+    let variant: Double
     // Framedrops: times (s) at which a new picture "arrives", the picture shown now.
     var deliveries: [Double] = []
     var shown: CIImage?
     var shownSlot = -1
-    // Datamosh: feedback buffer and the previous live picture.
+    // Datamosh: feedback buffer, the previous live picture, the options at the start and (smear)
+    // the persistent motion field.
     var accumulator: CIImageAccumulator?
     var previousLive: CIImage?
+    var datamosh = DatamoshOptions()
+    var codec: CodecMosh?
+    // Realistic call (blocks, recovery).
+    var stream: CallStream?
+    /// "Netz erholt sich" with preroll: the breakdown on the freeze and its last frame.
+    var preStream: CallStream?
+    var lastPre: CIImage?
 
     init(seed: UInt64, kind: FreezeTransitionKind, strength: Double, held: CIImage) {
         self.seed = seed
         self.kind = kind
         self.strength = strength
         self.held = held
+        var rng = SplitMix64(seed: seed ^ 0x7E3D_0000_0000_00AA)
+        tempo = CallScript.tempo(&rng)
+        variant = rng.unit()
     }
 }
 
@@ -624,16 +1072,27 @@ extension FreezeTransitionRenderer {
     /// `p` 0 … 1, `s` strength 0 … 1. Every transition: hang on the old picture, its own way back,
     /// the clean new picture well before the end.
     fileprivate func renderConnection(_ kind: FreezeTransitionKind, from a: CIImage, to b: CIImage, rect r: CGRect,
-                                      progress p: Double, elapsed: Double, seed: UInt64, duration: Double, strength s: Double) -> CIImage {
+                                      progress p: Double, elapsed: Double, seed: UInt64, duration: Double, strength s: Double,
+                                      preroll: Double = 0, fromHeight: Double? = nil) -> CIImage {
         let run: ConnectionRun
         if let c = connection, c.seed == seed, c.kind == kind, c.strength == s {
             run = c
         } else {
             run = ConnectionRun(seed: seed, kind: kind, strength: s, held: a)
+            if kind == .datamosh { run.datamosh = datamoshOptions ?? .current }
             connection = run
         }
         if p >= 1 { connection = nil; return b }
-        let hang = 0.08 + 0.14 * s
+        if kind == .recovery {
+            return recovery(run, a, b, r, elapsed: elapsed, duration: duration, s: s, preroll: preroll, fromHeight: fromHeight)
+        }
+        if kind == .blockRebuild {
+            if run.stream == nil {
+                run.stream = CallStream(script: .blocks(seed: seed, strength: s, duration: duration), initialHeld: run.held)
+            }
+            return run.stream?.frame(b, r, t: elapsed) ?? b
+        }
+        let hang = min((0.08 + 0.14 * s) * run.tempo, 0.3)
         if p < hang {
             run.previousLive = b
             return run.held
@@ -642,24 +1101,61 @@ extension FreezeTransitionRenderer {
         switch kind {
         case .frameDrops: return frameDrops(run, b, elapsed: elapsed, duration: duration, hang: hang, s: s)
         case .rowRebuild: return rowRebuild(run, b, r, q, s: s)
-        case .blockRebuild: return blockRebuild(run, b, r, q, steps: max(4, Int(duration * (1 - hang) * 12)), s: s)
         case .lowResolution: return lowResolution(run, b, r, q, s: s)
-        case .datamosh: return datamosh(run, b, r, q, s: s)
+        case .datamosh: return datamosh(run, b, r, q, s: s, elapsed: elapsed, duration: duration, hang: hang)
         case .frozenRegions: return frozenRegions(run, b, r, q, s: s)
         default: return b
         }
+    }
+
+    /// "Netz erholt sich": (preroll) the connection breaks down on the running freeze – drops,
+    /// stutter, the long hang, rungs down to the blurry rung – then it hangs on the last of
+    /// those pictures, a keyframe brings the new picture small and compressed, and it climbs in
+    /// rungs to full. `fromHeight`: a running "Verbindung bricht ein" hands over at that rung.
+    private func recovery(_ run: ConnectionRun, _ a: CIImage, _ b: CIImage, _ r: CGRect, elapsed: Double, duration: Double,
+                          s: Double, preroll: Double, fromHeight: Double?) -> CIImage {
+        let ladder = CallCodec.ladder
+        let natural0 = 300 * pow(0.5, s)
+        let blurry = ladder.min { abs($0 - natural0) < abs($1 - natural0) } ?? 240
+        let h0 = fromHeight.flatMap { $0 < 1080 ? max($0, ladder.last ?? 108) : nil } ?? blurry
+        let pre = min(preroll, duration * 0.9)
+        if pre > 0, elapsed < pre {
+            if run.preStream == nil {
+                let natural = CallScript.breakdown(seed: run.seed ^ 0x9E7E_0000_0000_0001, strength: s, to: blurry, episode: false)
+                run.preStream = CallStream(script: natural.scaled(by: pre / max(natural.duration, 0.1)))
+            }
+            let out = run.preStream?.frame(a, r, t: elapsed) ?? a
+            run.lastPre = out
+            return out
+        }
+        if run.stream == nil {
+            let rest = max(duration - pre, 0.1)
+            let natural = CallScript.recovery(seed: run.seed, strength: s, from: h0, hang: (0.3 + 0.4 * s) * run.tempo, rebuild: 0.5)
+            // The hang shows the picture as it was sent last: the end of the preroll, or the freeze
+            // at the rung of the handed-over effect (the plain freeze when neither).
+            let held: CIImage
+            if let last = run.lastPre {
+                held = CallCodec.snapshot(last, r)
+            } else if fromHeight != nil {
+                held = CallCodec.snapshot(CallCodec.degrade(a, r, height: h0, quality: CallCodec.quality(height: h0)), r)
+            } else {
+                held = run.held
+            }
+            run.stream = CallStream(script: natural.scaled(by: rest * 0.92 / max(natural.duration, 0.1)), initialHeld: held)
+        }
+        return run.stream?.frame(b, r, t: elapsed - pre) ?? b
     }
 
     /// Live comes back stuttering: pictures arrive at an irregular, low rate (15 … 5 fps), now and
     /// then a short hang; between arrivals the last picture stays (doubled frames, skipped motion).
     /// The rate recovers to the full 30 fps towards the end.
     private func frameDrops(_ run: ConnectionRun, _ b: CIImage, elapsed: Double, duration d: Double, hang: Double, s: Double) -> CIImage {
-        let settle = d * (0.72 + 0.12 * s)
+        let settle = d * min(0.66 + 0.12 * s + 0.12 * run.variant, 0.9)
         if elapsed >= settle { return b }
         if run.deliveries.isEmpty {
             var rng = SplitMix64(seed: run.seed ^ 0xF4A3_D20F_0B1E_55AA)
             let start = hang * d
-            let low = 15 - 10 * s
+            let low = (15 - 10 * s) * (0.8 + 0.4 * run.variant)
             var t = start
             while t < settle {
                 run.deliveries.append(t)
@@ -682,9 +1178,9 @@ extension FreezeTransitionRenderer {
     /// tilted, the newest strip a little displaced; below it the old picture stays. Weak: the
     /// edge glides down smoothly.
     private func rowRebuild(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double) -> CIImage {
-        let done = 0.86 - 0.08 * s
+        let done = min((0.86 - 0.08 * s) * (0.9 + 0.1 * run.tempo), 0.95)
         if q >= done { return b }
-        let n = Int((4 + 12 * s).rounded())
+        let n = max(Int((3 + 12 * s + 3 * run.variant).rounded()), 3)
         var rng = SplitMix64(seed: run.seed ^ 0x5EB0_11ED_ABCD_0001)
         var arrivals: [Double] = []
         var total = 0.0
@@ -725,50 +1221,6 @@ extension FreezeTransitionRenderer {
         return live.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: run.held, kCIInputMaskImageKey: mask])
     }
 
-    /// Macroblocks (16 … 64 px at 1080p) switch to the new picture in random order, in jerky
-    /// decoder updates; blocks that just arrived sometimes show a wrong chroma for a moment.
-    private func blockRebuild(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, steps: Int, s: Double) -> CIImage {
-        let done = 0.88
-        if q >= done { return b }
-        // Uneven updates: some bring many blocks, some almost none (stalls when strong).
-        var rng = SplitMix64(seed: run.seed ^ 0xB10C_B10C_0000_0002)
-        var levels: [Double] = []
-        var total = 0.0
-        for _ in 0 ..< steps {
-            total += pow(rng.unit(), 1 + 2 * s) + 0.05
-            levels.append(total)
-        }
-        let step = min(Int(q / done * Double(steps)), steps - 1)
-        let share = step == 0 ? 0 : levels[step - 1] / total
-        let block = max(8, ((16 + 48 * s) * r.width / 1920 / 4).rounded() * 4)
-        var maskRng = SplitMix64(seed: run.seed ^ 0x3A5C_0000_0000_0003)
-        let mask = Self.blockMask(r, block: block, share: max(share, 0.0001), rng: &maskRng)
-        var out = b.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: run.held, kCIInputMaskImageKey: mask])
-        // Chroma errors in a part of the blocks that arrived with this update.
-        let fresh = share - (step >= 2 ? levels[step - 2] / total : 0) + 0.02 + 0.04 * s
-        if share > 0, share < 1 {
-            var prevRng = SplitMix64(seed: run.seed ^ 0x3A5C_0000_0000_0003)
-            let older = Self.blockMask(r, block: block, share: max(share - fresh, 0.0001), rng: &prevRng)
-            var pickRng = SplitMix64(seed: run.seed ^ UInt64(step) &* 0xC0C0_A5A5_0000_0004)
-            let pick = Self.blockMask(r, block: block, share: 0.25 + 0.55 * s, rng: &pickRng)
-            let newest = older.applyingFilter("CISubtractBlendMode", parameters: [kCIInputBackgroundImageKey: mask])
-                .applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: pick])
-            let green = rng.unit() < 0.5
-            let wrong = b.clampedToExtent()
-                .applyingFilter("CIPixellate", parameters: [kCIInputCenterKey: CIVector(x: r.minX, y: r.minY), kCIInputScaleKey: block / 2])
-                .applyingFilter("CIColorMatrix", parameters: [
-                    "inputRVector": CIVector(x: green ? 0.45 : 1, y: 0, z: 0, w: 0),
-                    "inputGVector": CIVector(x: 0, y: green ? 1 : 0.5, z: 0, w: 0),
-                    "inputBVector": CIVector(x: 0, y: 0, z: green ? 0.45 : 1, w: 0),
-                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-                    "inputBiasVector": green ? CIVector(x: 0, y: 0.1, z: 0, w: 0) : CIVector(x: 0.1, y: 0, z: 0.12, w: 0),
-                ])
-                .cropped(to: r)
-            out = wrong.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: out, kCIInputMaskImageKey: newest])
-        }
-        return out
-    }
-
     /// Bandwidth too low: the new picture comes coarse and mushy (1/6 … 1/16 of the resolution,
     /// fewer tones, pale) and sharpens in 2–3 steps; strong: a short oversharpening at the end.
     private func lowResolution(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double) -> CIImage {
@@ -781,11 +1233,11 @@ extension FreezeTransitionRenderer {
                 kCIInputRadiusKey: 2.5 * r.width / 1920, kCIInputIntensityKey: (0.6 + 1.6 * s) * fade,
             ]).cropped(to: r)
         }
-        let steps = s < 0.5 ? 2 : 3
+        let steps = 2 + Int(run.variant * (1.5 + s))
         var rng = SplitMix64(seed: run.seed ^ 0x10E5_0000_0000_0005)
         var level = 0
         for i in 1 ..< steps where q >= done * (Double(i) + 0.3 * rng.signed()) / Double(steps) { level = i }
-        let f0 = 1 / (6 + 10 * s)
+        let f0 = 1 / ((6 + 10 * s) * (0.8 + 0.3 * run.tempo))
         let f = pow(f0, 1 - Double(level) / Double(steps))
         let rough = 1 - Double(level) / Double(steps) // 1 … coarse
         var small = b.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: f, kCIInputAspectRatioKey: 1])
@@ -802,16 +1254,29 @@ extension FreezeTransitionRenderer {
             .cropped(to: r)
     }
 
-    /// Datamosh: the new stream's motion is applied to the old picture as reference – its pixels
-    /// get dragged and smeared by the movement, the new picture leaks in as residue; then a hard
-    /// jump to the clean picture (the keyframe). Feedback buffer: a `CIImageAccumulator`.
-    private func datamosh(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double) -> CIImage {
-        let keyframe = 0.6 + 0.25 * s
+    /// Datamosh: the keyframe of the new picture is dropped, its delta frames decode on the old
+    /// picture as reference (`CodecMosh`: block motion and residual), then a hard jump to the clean
+    /// picture (the keyframe) after `Mosh-Dauer`. Styles (`DatamoshOptions`): classic, duplicated
+    /// delta frames (smear/bloom), packet loss; "Farbschlieren" is a Core Image look of its own.
+    private func datamosh(_ run: ConnectionRun, _ b: CIImage, _ r: CGRect, _ q: Double, s: Double,
+                          elapsed: Double, duration: Double, hang: Double) -> CIImage {
+        let o = run.datamosh
+        let keyframeReached: Bool
+        if o.style.usesCodec {
+            keyframeReached = elapsed >= min(hang * duration + o.smearDuration, duration * 0.95)
+        } else {
+            keyframeReached = q >= 0.55 + 0.25 * s + 0.1 * run.variant
+        }
         let prev = run.previousLive ?? b
         run.previousLive = b
-        if q >= keyframe {
+        if keyframeReached {
             run.accumulator = nil
+            run.codec = nil
             return b
+        }
+        if o.style.usesCodec {
+            if run.codec == nil { run.codec = CodecMosh(rect: r, reference: run.held, seed: run.seed) }
+            return run.codec?.frame(b, params: o.codecParams(strength: s)) ?? b
         }
         if run.accumulator == nil {
             run.accumulator = CIImageAccumulator(extent: r, format: .RGBAh)
@@ -819,35 +1284,17 @@ extension FreezeTransitionRenderer {
         }
         guard let acc = run.accumulator else { return b }
         let w = r.width
-        // Signed differences around 0.5 (both summands opaque, the sum's alpha 2 is reset to 1).
-        func matrix(_ img: CIImage, _ k: Double, bias: Double, yFromBlue: Bool) -> CIImage {
-            img.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: k, y: 0, z: 0, w: 0),
-                "inputGVector": yFromBlue ? CIVector(x: 0, y: 0, z: k, w: 0) : CIVector(x: 0, y: k, z: 0, w: 0),
-                "inputBVector": yFromBlue ? CIVector(x: 0, y: 0, z: 0, w: 0) : CIVector(x: 0, y: 0, z: k, w: 0),
-                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-                "inputBiasVector": CIVector(x: bias, y: bias, z: bias, w: 0),
-            ])
-        }
-        func difference(_ k: Double, yFromBlue: Bool) -> CIImage {
-            matrix(b, k, bias: 0.5, yFromBlue: yFromBlue)
-                .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: matrix(prev, -k, bias: 0, yFromBlue: yFromBlue)])
-                .settingAlphaOne(in: r)
-        }
-        // Motion map: x ← change in red, y ← change in blue, blurred into coherent patches.
-        let map = difference(2.5, yFromBlue: true).clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 10 * w / 1920])
-            .cropped(to: r)
+        // Farbschlieren: motion map from the colour change, the accumulator keeps the moshed
+        // colours, the brightness comes from the new picture.
+        let map = Mosh.motionMap(b, prev, r, blur: 10 * w / 1920)
         let displaced = acc.image().clampedToExtent()
             .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": map, kCIInputScaleKey: (300 + 900 * s) * w / 1920])
             .cropped(to: r)
-        // Residue of the new picture: + (b − prev) via linear light (base + 2·blend − 1).
-        let residue = difference(0.5, yFromBlue: false)
-        var moshed = residue.applyingFilter("CILinearLightBlendMode", parameters: [kCIInputBackgroundImageKey: displaced])
-        // A little of the new picture leaks in on every frame (intra refresh).
+        var moshed = Mosh.addResidue(displaced, b: b, prev: prev, r)
         moshed = Self.dissolve(moshed, b, 0.008 + 0.02 * (1 - s)).settingAlphaOne(in: r).cropped(to: r)
-        acc.setImage(moshed)
-        return acc.image()
+        acc.setImage(Mosh.clamp(moshed, r))
+        let colours = acc.image().applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.15 + 0.35 * s])
+        return b.applyingFilter("CILuminosityBlendMode", parameters: [kCIInputBackgroundImageKey: colours]).cropped(to: r)
     }
 
     /// Live is back, but 2–4 rectangles (on the macroblock grid) still show the old picture,
@@ -856,7 +1303,7 @@ extension FreezeTransitionRenderer {
         let done = 0.9
         if q >= done { return b }
         var rng = SplitMix64(seed: run.seed ^ 0xF20E_0000_0000_0006)
-        let count = 2 + Int((2 * s).rounded())
+        let count = 2 + Int((2 * s).rounded()) + (run.variant > 0.6 ? 1 : 0)
         let grid = max(8, (16 * r.width / 1920).rounded())
         func snap(_ v: Double) -> CGFloat { (v / grid).rounded() * grid }
         var out = b
