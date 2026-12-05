@@ -27,7 +27,10 @@ targets:
     sources:
       - LumixCam
       - Shared
-      - path: Icon/WebcamWizard.icon
+      # App icon: only the Base (German) icon. Icon/en.lproj/WebcamWizard.icon stays in the repo but is
+      # not built: actool cannot compile two .icon files as language variants ("Identical key for two
+      # renditions"), app icons are not localizable, and macOS shows one icon for every language.
+      - path: Icon/Base.lproj/WebcamWizard.icon
         type: file
         buildPhase: resources
     dependencies:

@@ -40,9 +40,9 @@
 		950685D96EBFE5A6D6064E98 /* GlassTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4041FBA42159043F9C89AC4 /* GlassTuning.swift */; };
 		95E955C649C99A2CA0C31734 /* FreezeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4887B7489D85B5E3CC65D4E5 /* FreezeEngine.swift */; };
 		96B616B9C66708610615158B /* CodecEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB5295E6E8A0A913606C73A /* CodecEffects.swift */; };
-		97FC5170A934FD6486D7C298 /* WebcamWizard.icon in Resources */ = {isa = PBXBuildFile; fileRef = F64A693DD517A1D53C9AE7B4 /* WebcamWizard.icon */; };
 		984488E9B8922231969BECD9 /* UIRenderJobs+Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40940CD66D83E6B311C646B4 /* UIRenderJobs+Main.swift */; };
 		A3CFC841496C56BF2A1B78E6 /* LUTBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF2CE5F8EBD46FFCF9EBB02 /* LUTBrowser.swift */; };
+		AACCA01769E802EBF28002DC /* WebcamWizard.icon in Resources */ = {isa = PBXBuildFile; fileRef = 08A6CE81BA007B5ACAAC3D61 /* WebcamWizard.icon */; };
 		AB50C7BF7193753C05671E54 /* LumixCamShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B8D5580B3B6454834F06C5 /* LumixCamShared.swift */; };
 		B08179F7E56A312E6D6929BC /* UIRenderJobs+HUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED54073EE724CA763AFE40A6 /* UIRenderJobs+HUD.swift */; };
 		B2CC8F87B311E12D55EA118B /* LUTLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4458CA701F88914137C0F50 /* LUTLibrary.swift */; };
@@ -101,6 +101,7 @@
 		03B8D5580B3B6454834F06C5 /* LumixCamShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumixCamShared.swift; sourceTree = "<group>"; };
 		0541C294E825AAA06AFC9CF3 /* OnboardingIllustrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingIllustrations.swift; sourceTree = "<group>"; };
 		07962188523FAD58D486F6DA /* LumixCameraExtension.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = LumixCameraExtension.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
+		08A6CE81BA007B5ACAAC3D61 /* WebcamWizard.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = WebcamWizard.icon; sourceTree = "<group>"; };
 		0F16A52F9060E09EF51E8AA6 /* AppearanceSetting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSetting.swift; sourceTree = "<group>"; };
 		152A68B9BFD2CB9F7F9D1045 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		15E3E247656B7F7CC6197437 /* ExtensionInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionInstaller.swift; sourceTree = "<group>"; };
@@ -164,7 +165,6 @@
 		ED54073EE724CA763AFE40A6 /* UIRenderJobs+HUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIRenderJobs+HUD.swift"; sourceTree = "<group>"; };
 		F212C0A454B3A652E2D619A2 /* UIKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIKeys.swift; sourceTree = "<group>"; };
 		F525A216E6E6EC02345BB3E7 /* ExtensionProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionProvider.swift; sourceTree = "<group>"; };
-		F64A693DD517A1D53C9AE7B4 /* WebcamWizard.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = WebcamWizard.icon; sourceTree = "<group>"; };
 		F6AE7A5622069B539A8BDF58 /* FrameRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRenderer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -317,6 +317,14 @@
 			);
 			sourceTree = "<group>";
 		};
+		7C5726503056B29E536215FC /* Base.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				08A6CE81BA007B5ACAAC3D61 /* WebcamWizard.icon */,
+			);
+			path = Base.lproj;
+			sourceTree = "<group>";
+		};
 		8DF97ECC76800157C6E5BCF7 /* HUD */ = {
 			isa = PBXGroup;
 			children = (
@@ -332,7 +340,7 @@
 		9FBE02BA7A811457CD2215EE /* Icon */ = {
 			isa = PBXGroup;
 			children = (
-				F64A693DD517A1D53C9AE7B4 /* WebcamWizard.icon */,
+				7C5726503056B29E536215FC /* Base.lproj */,
 			);
 			path = Icon;
 			sourceTree = "<group>";
@@ -440,7 +448,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				97FC5170A934FD6486D7C298 /* WebcamWizard.icon in Resources */,
+				AACCA01769E802EBF28002DC /* WebcamWizard.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
