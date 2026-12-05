@@ -123,23 +123,17 @@ struct ShutterDisplaySettings: View {
                 .font(.caption)
                 .foregroundStyle(asAngle ? .primary : .secondary)
         }
-        Text("Winkel = Verschlusszeit × Bildfrequenz × 360°. Die Kamera meldet ihre Aufnahme-Bildfrequenz per USB nicht direkt. „Automatisch“ leitet sie aus Verschlusswinkel und -zeit ab, sobald die Kamera beides meldet (Kreativ-Video mit Winkelanzeige), sonst gilt der zuletzt abgeleitete Wert oder 25 fps. Die Live-Bild-Rate über USB hat mit der Aufnahme-Bildfrequenz nichts zu tun.")
+        Text("Winkel = Verschlusszeit × Bildfrequenz × 360°.")
             .font(.caption)
             .foregroundStyle(.secondary)
+            .help("Die Kamera meldet ihre Aufnahme-Bildfrequenz per USB nicht direkt. „Automatisch“ leitet sie aus Verschlusswinkel und -zeit ab, sobald die Kamera beides meldet (Kreativ-Video mit Winkelanzeige), sonst gilt der zuletzt abgeleitete Wert oder 25 fps. Die Live-Bild-Rate über USB hat mit der Aufnahme-Bildfrequenz nichts zu tun.")
     }
 }
 
+/// Former settings window; now the "Erscheinungsbild" tab of `AppSettingsView`.
 struct AppearanceSettingsView: View {
     var body: some View {
-        Form {
-            AppearancePicker()
-                .pickerStyle(.radioGroup)
-            Section("Verschluss") {
-                ShutterDisplaySettings()
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 420)
-        .fixedSize()
+        SettingsAppearanceTab()
+            .frame(width: AppSettingsView.width)
     }
 }
