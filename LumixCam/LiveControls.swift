@@ -183,7 +183,7 @@ struct FreezeLiveButton: View {
         .tint(frozen ? LiveTint.freeze : nil)
         .controlSize(size == .regular ? .large : .regular)
         .help(frozen ? "Zurück zum Live-Bild (mit dem gewählten Übergang) – \(AppShortcut.freeze.label)"
-                     : "Bild sofort einfrieren (\(model.freezeMode.label)) und in der Galerie speichern – \(AppShortcut.freeze.label)")
+                     : "Freeze: Bild sofort anhalten (\(model.freezeMode.label)) und in der Galerie speichern – \(AppShortcut.freeze.label)")
         .accessibilityLabel(frozen ? "Zurück zu Live" : "Freeze")
     }
 }
