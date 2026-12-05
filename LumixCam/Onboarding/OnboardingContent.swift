@@ -77,10 +77,10 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         case .welcome:
             mode == .whatsNew
                 ? "Neue Oberfläche, Steuerung in der Menüleiste und mehr – hier ein kurzer Überblick."
-                : "Deine Lumix oder Webcam wird zur Kamera „\(LumixCamShared.deviceName)“ – für Zoom, Teams, Discord und Co."
-        case .formats: "Bestimme, welches Bildformat im Call ankommt, und rahme dein Bild live ein."
-        case .freeze: "Halte dein Bild an – als Standbild oder kurze Schleife. Live läuft im Hintergrund weiter."
-        case .effects: "Simuliere eine wackelige Verbindung, so echt wie im Call. Für Spaß unter Freunden."
+                : "Deine unterstützte Lumix-DSLM wird zur Webcam und auch reguläre Webcams erhalten neue Effekte und Funktionen „\(LumixCamShared.deviceName)“ – für Zoom, Teams, Discord und Co."
+        case .formats: "Bestimme, in welchem Seitenverhältnis die Webcam im Call ankommt, und sorge mit schwarzen einanimierten Balken für dramatische Effekte."
+        case .freeze: "Friere dein aktuelles Kamerabild ein oder spiele ein Loop ab um unbemerkt aus dem Bild zu verschwinden."
+        case .effects: "Simuliere eine schlechte Internetverbindung und hab Spaß mit deinen Freunden."
         case .inCall: "Bedienen, ohne das Call-Fenster zu verlassen."
         case .setup: "So kommt dein Bild in die Videocall-App."
         }
