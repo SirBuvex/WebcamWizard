@@ -502,13 +502,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard;
 				CODE_SIGN_ENTITLEMENTS = LumixCam/LumixCam.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				INFOPLIST_FILE = LumixCam/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.3;
+				MARKETING_VERSION = 1.7.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lumixcam.LumixCam;
 				PRODUCT_NAME = WebcamWizard;
 				SDKROOT = macosx;
@@ -684,13 +684,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = WebcamWizard;
 				CODE_SIGN_ENTITLEMENTS = LumixCam/LumixCam.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				INFOPLIST_FILE = LumixCam/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.3;
+				MARKETING_VERSION = 1.7.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lumixcam.LumixCam;
 				PRODUCT_NAME = WebcamWizard;
 				SDKROOT = macosx;
