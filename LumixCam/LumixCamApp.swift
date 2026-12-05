@@ -56,6 +56,7 @@ struct LumixCamApp: App {
         .windowResizability(Self.designPreview ? .contentSize : .automatic)
         .commands {
             WebcamWizardCommands(model: AppModelOwner.shared.model)
+            OnboardingCommands(model: AppModelOwner.shared.model)
         }
 
         Window("Glas-Tuning", id: GlassTuning.windowID) {
@@ -99,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let model = AppModelOwner.shared.model else { return }
         HUDPanelController.shared.showAtLaunchIfNeeded(model: model)
         DockBadgeController.shared.start(model: model)
+        OnboardingWindowController.shared.showAtLaunchIfNeeded(model: model)
     }
 }
 
