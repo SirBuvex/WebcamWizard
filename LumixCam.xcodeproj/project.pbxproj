@@ -20,6 +20,7 @@
 		2BD0335BE415BA9FEFBFD7BE /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152A68B9BFD2CB9F7F9D1045 /* main.swift */; };
 		32F6BCA675948BD13E32078D /* PlaceholderIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = 84E75BE4BA482BF06D70384A /* PlaceholderIcon.png */; };
 		35BA39D272B622B38DE61EC5 /* UIRenderJobs+Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40940CD66D83E6B311C646B4 /* UIRenderJobs+Main.swift */; };
+		48A395989ABF87016CF6E7E8 /* CodecMosh.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAB345863F213AB9255DD795 /* CodecMosh.swift */; };
 		4AD20E792CBFE3757AC7874C /* SettingsOutputTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46436410813FDF5AD6D3EBE9 /* SettingsOutputTab.swift */; };
 		4CCECF9FF6D9AC25EBF818C2 /* AppearanceSetting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F16A52F9060E09EF51E8AA6 /* AppearanceSetting.swift */; };
 		4D6E8458140F5784628119E2 /* FreezeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB394B3DCF7A5B665F0A87B /* FreezeLibrary.swift */; };
@@ -147,6 +148,7 @@
 		BD29E931A495D40431D4D2A7 /* PlaceholderImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceholderImage.swift; sourceTree = "<group>"; };
 		C17DD85064D9AB12D2CDFD7F /* EffectsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectsTab.swift; sourceTree = "<group>"; };
 		C743A27F5A0963E2C19FB3DC /* OnboardingContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingContent.swift; sourceTree = "<group>"; };
+		CAB345863F213AB9255DD795 /* CodecMosh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodecMosh.swift; sourceTree = "<group>"; };
 		CEA4368E01233F4ACF104720 /* LumixCamApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumixCamApp.swift; sourceTree = "<group>"; };
 		D1A5CE255918C0D16A1A1556 /* MenuBarContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContentView.swift; sourceTree = "<group>"; };
 		D4041FBA42159043F9C89AC4 /* GlassTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassTuning.swift; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 				0F16A52F9060E09EF51E8AA6 /* AppearanceSetting.swift */,
 				2B8DE6BBAEBC4B9A16A94E83 /* AppModel.swift */,
 				AFB5295E6E8A0A913606C73A /* CodecEffects.swift */,
+				CAB345863F213AB9255DD795 /* CodecMosh.swift */,
 				4E0A24B7F96CA23D358CCF77 /* ContentView.swift */,
 				3ECC5C1E5B82BB9D94A1539E /* ExposureWheels.swift */,
 				15E3E247656B7F7CC6197437 /* ExtensionInstaller.swift */,
@@ -471,6 +474,7 @@
 				4CCECF9FF6D9AC25EBF818C2 /* AppearanceSetting.swift in Sources */,
 				637C11CE8372620AAF3C33F5 /* CameraTab.swift in Sources */,
 				290356C0B91E2409DD4E0EC5 /* CodecEffects.swift in Sources */,
+				48A395989ABF87016CF6E7E8 /* CodecMosh.swift in Sources */,
 				CF8C13C82D26E574BF0A250F /* ContentView.swift in Sources */,
 				901478FF94627EC6C2617C76 /* DockBadgeController.swift in Sources */,
 				9446377EF3CF41C5EC8B1F77 /* EffectsCommandItems.swift in Sources */,
