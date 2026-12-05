@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Sidebar tab "Freeze": kind, loop, transitions, alignment aid, gallery folder.
+/// Sidebar tab "Freeze": kind, loop, freeze transitions, alignment aid, gallery folder.
+/// The passe-partout bars transition is in `PassepartoutTab`.
 struct FreezeTab: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var library: FreezeLibrary

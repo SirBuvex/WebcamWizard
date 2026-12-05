@@ -1,17 +1,27 @@
 import AppKit
 import SwiftUI
 
-/// The three transitions of the freeze tab, named after their moment and built alike:
-/// picker, short description, duration, strength (if any), test.
+/// Sidebar tab "Passe-partout": transition of the bars (moved here from the freeze tab in 1.7.5).
+struct PassepartoutTab: View {
+    var body: some View {
+        Form {
+            Section {
+                BarsTransitionRows()
+            } header: {
+                Text("Übergang: Balken einblenden")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The two freeze transitions of the freeze tab, named after their moment and built alike:
+/// picker, short description, duration, strength (if any), test. The bars transition is in
+/// `PassepartoutTab`.
 struct TransitionsSection: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Section {
-            BarsTransitionRows()
-        } header: {
-            Text("Übergang: Balken einblenden")
-        }
         Section {
             FreezeTransitionRows(transition: $model.freezeTransition,
                                  help: "Beim Zurück zu Live. Ein gerade aufgenommener Freeze beginnt immer sofort (ohne Übergang).",

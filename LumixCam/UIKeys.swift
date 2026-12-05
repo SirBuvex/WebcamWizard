@@ -69,7 +69,7 @@ struct AppShortcut {
         return AppShortcut(KeyEquivalent(c), [.command, .control], label: "⌃⌘\(n)")
     }
 
-    /// Sidebar tab `n` (1 … 4: Kamera, Bild, Freeze, Effekte): ⌘n.
+    /// Sidebar tab `n` (1 … 5: Kamera, Bild, Passe-partout, Freeze, Effekte): ⌘n.
     static func sidebarTab(_ n: Int) -> AppShortcut? {
         guard (1 ... 9).contains(n), let c = String(n).first else { return nil }
         return AppShortcut(KeyEquivalent(c), [.command], label: "⌘\(n)")
