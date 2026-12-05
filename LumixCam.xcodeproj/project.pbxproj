@@ -40,6 +40,7 @@
 		949D643EE59A9C4FB1F4A8D0 /* FreezeTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FF10E4B90CD5C800D8B51 /* FreezeTransitions.swift */; };
 		A05011B77BCA20A76953E4F9 /* ImageTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F5407649AFB897C2397A4C /* ImageTab.swift */; };
 		A80CF3245A6214AE9B57781F /* FreezeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5696D4391C1F883D29C69371 /* FreezeTab.swift */; };
+		7A3C5E1F2B4D6A8C9E0F1A2B /* PassepartoutTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B4D6F2A3C5E7B9D0F1A2B3C /* PassepartoutTab.swift */; };
 		A8BBE07A5AE5A85EB4785C68 /* UIKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = F212C0A454B3A652E2D619A2 /* UIKeys.swift */; };
 		AB50C7BF7193753C05671E54 /* LumixCamShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B8D5580B3B6454834F06C5 /* LumixCamShared.swift */; };
 		B4FD20983DF40D0ED2C3C417 /* MenuBarStatusLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BD1DBBD21CDF65E684A402 /* MenuBarStatusLabel.swift */; };
@@ -113,6 +114,7 @@
 		4E0A24B7F96CA23D358CCF77 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		51905B76EC81D60EFE35EADD /* CameraTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraTab.swift; sourceTree = "<group>"; };
 		5696D4391C1F883D29C69371 /* FreezeTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreezeTab.swift; sourceTree = "<group>"; };
+		8B4D6F2A3C5E7B9D0F1A2B3C /* PassepartoutTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassepartoutTab.swift; sourceTree = "<group>"; };
 		5B37E3C86C8269B892F4D927 /* ImageAdjuster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageAdjuster.swift; sourceTree = "<group>"; };
 		6A6242A026DFDD238AC0F2F4 /* PreviewScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewScenario.swift; sourceTree = "<group>"; };
 		6B8977E445643C6D4C4641B2 /* GalleryStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryStrip.swift; sourceTree = "<group>"; };
@@ -242,6 +244,7 @@
 				51905B76EC81D60EFE35EADD /* CameraTab.swift */,
 				C17DD85064D9AB12D2CDFD7F /* EffectsTab.swift */,
 				5696D4391C1F883D29C69371 /* FreezeTab.swift */,
+				8B4D6F2A3C5E7B9D0F1A2B3C /* PassepartoutTab.swift */,
 				A8F5407649AFB897C2397A4C /* ImageTab.swift */,
 				1635BFEA026E053C366AAE88 /* MainToolbar.swift */,
 				B475BB325D41A028FE213C00 /* SidebarTabs.swift */,
@@ -451,6 +454,7 @@
 				53469AC59DB188C436ADB184 /* FreezeEngine.swift in Sources */,
 				4D6E8458140F5784628119E2 /* FreezeLibrary.swift in Sources */,
 				A80CF3245A6214AE9B57781F /* FreezeTab.swift in Sources */,
+				7A3C5E1F2B4D6A8C9E0F1A2B /* PassepartoutTab.swift in Sources */,
 				949D643EE59A9C4FB1F4A8D0 /* FreezeTransitions.swift in Sources */,
 				1AC24DB7070FA7B46C4167F4 /* GalleryStrip.swift in Sources */,
 				F4A86BCE4083561ECD1152C8 /* GlassTuning.swift in Sources */,

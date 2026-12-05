@@ -1,20 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Sidebar tab "Passe-partout": transition of the bars (moved here from the freeze tab in 1.7.5).
-struct PassepartoutTab: View {
-    var body: some View {
-        Form {
-            Section {
-                BarsTransitionRows()
-            } header: {
-                Text("Übergang: Balken einblenden")
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
 /// The two freeze transitions of the freeze tab, named after their moment and built alike:
 /// picker, short description, duration, strength (if any), test. The bars transition is in
 /// `PassepartoutTab`.
@@ -50,7 +36,7 @@ struct TransitionTest {
     var action: (() -> Void)?
 }
 
-private struct TransitionTestRow: View {
+struct TransitionTestRow: View {
     let title: String
     let systemImage: String
     let test: TransitionTest
@@ -77,7 +63,7 @@ private struct TransitionTestRow: View {
 }
 
 /// Duration slider with value readout; double-click on the label sets `defaultValue` (if given).
-private struct DurationSlider: View {
+struct DurationSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     var defaultValue: Double?
@@ -101,7 +87,7 @@ private struct DurationSlider: View {
 }
 
 /// Short description of a transition: one line visible, the whole text as tooltip.
-private struct TransitionSummary: View {
+struct TransitionSummary: View {
     let text: String
 
     var body: some View {
@@ -110,52 +96,6 @@ private struct TransitionSummary: View {
             .foregroundStyle(.secondary)
             .lineLimit(2)
             .help(text)
-    }
-}
-
-/// "Balken einblenden": transition of the passe-partout bars, with the preview demo.
-private struct BarsTransitionRows: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        let transition = model.passepartoutTransition
-        Picker("Übergang", selection: $model.passepartoutTransition) {
-            ForEach(MatteTransition.Category.allCases, id: \.self) { category in
-                let items = MatteTransition.allCases.filter { $0.category == category }
-                if category == .standard {
-                    ForEach(items) { Text($0.label).tag($0) }
-                } else {
-                    Section(category.rawValue) {
-                        ForEach(items) { Text($0.label).tag($0) }
-                    }
-                }
-            }
-        }
-        .help("Wie die Balken beim Ein-/Ausschalten und beim Wechsel des Passe-partout-Formats erscheinen – im Stream und in der Vorschau.")
-        TransitionSummary(text: transition.summary)
-        DurationSlider(value: $model.transitionDuration, range: transition.durationRange,
-                       defaultValue: transition.defaultDuration,
-                       help: "Wird je Übergang gespeichert. Doppelklick auf „Dauer“: Standard (\(transition.defaultDuration.formatted(.number.precision(.fractionLength(1)))) s)")
-        TransitionTestRow(title: model.demoPlaying ? "Stopp" : "Testen (nur Vorschau)",
-                          systemImage: model.demoPlaying ? "stop.circle" : "play.circle",
-                          test: TransitionTest(disabledReason: nil,
-                                               help: model.passepartoutSetting == nil
-                                                   ? "Spielt den Übergang nur in der Vorschau ab: aus → ein → aus. Der Stream ändert sich nicht. Ohne Live-Bild mit einem Testbild."
-                                                   : "Spielt den Übergang nur in der Vorschau ab: aktuelles Format → Vergleichsformat → aktuelles. Der Stream ändert sich nicht. Ohne Live-Bild mit einem Testbild.") {
-            if model.demoPlaying { model.stopTransitionDemo() } else { model.playTransitionDemo() }
-        })
-        if transition == .vignette, model.barColor.luminance > 0.35 {
-            Label("Vignette wirkt nur mit dunkler Balkenfarbe.", systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .help("Bei heller Balkenfarbe sieht die Vignette wie ein Schleier aus. Die Balkenfarbe steht in den Einstellungen unter „Ausgabe“.")
-        }
-        if transition == .glitch {
-            Label("Flackert stark – ungeeignet bei Fotosensibilität.", systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .help("Flackert kurz und stark – für lichtempfindliche Zuschauer (Fotosensibilität) ungeeignet.")
-        }
     }
 }
 

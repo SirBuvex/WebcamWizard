@@ -48,7 +48,7 @@ extension UIRenderJob {
             UIRenderJob("main-sidebar-bild", size: CGSize(width: 380, height: 1100), scenario: .lumixLive) { _ in
                 AnyView(Sidebar(fixedTab: .image))
             },
-            UIRenderJob("main-sidebar-passepartout", size: CGSize(width: 380, height: 900), scenario: .lumixLive,
+            UIRenderJob("main-sidebar-passepartout", size: CGSize(width: 380, height: 1100), scenario: .lumixLive,
                         appearances: [.light, .dark]) { _ in
                 AnyView(Sidebar(fixedTab: .passepartout))
             },
