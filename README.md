@@ -226,16 +226,24 @@ Alle Kürzel stehen in den Menüs „Steuerung“, „Effekte“ und „Darstell
     Jedes Mal anders (Zufalls-Seed). Gemessen (1080p): während des Effekts Mittel ≈ 11 ms, p95 ≈ 15 ms, max
     ≈ 21–46 ms (erstes Bild). Kontaktbogen (1 und 3 übersprungene Keyframes, Dauereffekt über 20 s):
     `docs/effekt-fehlender-keyframe.png`.
-  - **Datamosh-Stil** (ab 1.7.8, im Tab „Effekte“ unter dem Ausbruch „Datamosh“ und im Freeze-Übergang „Datamosh“,
-    eine Einstellung für beide): **Klassisch (Keyframe fehlt)** wie bisher; **Bewegungs-Verschmieren** – das
-    Bewegungsfeld bleibt bestehen, die Pixel wandern mit der Bewegung weiter (P-Frame-Bloom), mit eigenen Reglern
-    **Verschmieren** (wie weit und wie lange die Bewegung nachwirkt) und **Mosh-Dauer** (0,5–5 s bis zum Keyframe;
-    der Ausbruch wird so lang wie nötig, im Übergang endet es spätestens kurz vor dessen Ende); **Makroblöcke** –
-    ein Vektor je Block, das alte Bild verschiebt sich in harten Blöcken; **Farbschlieren** – die Helligkeit
-    stimmt, die Farben hängen am alten Bild. Gemessen (1080p, Stärke 100 %): Mittel 7–9 ms, p95 12–16 ms.
-    Kontaktbogen: `docs/datamosh-stile.png`. Datamosh als eigener Dauereffekt gibt es bewusst nicht: der
-    Ausbruch kehrt eingeschaltet ohnehin zufällig wieder, und das dauerhafte Bauen auf falscher Referenz deckt
-    „Fehlender Keyframe“ ab.
+  - **Datamosh-Stil** (ab 1.7.8, ab 1.7.11 auf einer **Codec-Emulation**; im Tab „Effekte“ unter dem Ausbruch
+    „Datamosh“ und im Freeze-Übergang „Datamosh“, eine Einstellung für beide). Die Codec-Emulation (`CodecMosh`,
+    eigenständig nachgebaut, nur CPU/Core Image) arbeitet wie ein echter Decoder mit falscher Referenz: das Livebild
+    wird auf ≤ 1024 px verkleinert, je Makroblock (16 px) sucht eine Drei-Schritt-Blocksuche den Bewegungsvektor,
+    das Residuum (Livebild − bewegungskompensiertes Vorbild) wird mit Totzone quantisiert, und das Referenzbild wird
+    mit den Vektoren blockweise verschoben und um das Residuum korrigiert – ausgehend vom hängenden Bild (bzw. grau
+    oder alt beim fehlenden Keyframe). Stile: **Klassisch (Keyframe fehlt)**; **Delta-Frames wiederholt (Smear)** –
+    jeder Delta-Frame wird mehrmals dekodiert, Regler **Wiederholungen** 1–20× (Schlüssel `datamosh.duplicates`;
+    ohne ihn abgeleitet aus dem alten `datamosh.smearStrength`); **Paketverlust (Makroblöcke)** – Läufe von
+    Makroblöcken mit falschen Vektoren und leichter Farbdrift, Regler **Paketverlust** (`datamosh.corrupt`);
+    **Farbschlieren** wie bisher (Core Image). Für die Codec-Stile außerdem **Bitrate** (`datamosh.bitrate`;
+    niedrig: grobe Korrekturen, Fehler bleiben stehen) und **Mosh-Dauer** (0,5–5 s bis zum Keyframe,
+    `datamosh.smearDuration`; der Ausbruch wird so lang wie nötig, im Übergang endet es spätestens kurz vor dessen
+    Ende). Die Stärke des Ausbruchs senkt zusätzlich die Bitrate. Vorbild: DatamoshLive (geikha) und Datamosh Studio,
+    die echte Encoder/Decoder (WebCodecs) mit verworfenen Keyframes und wiederholten Delta-Frames nutzen; kein Code
+    übernommen (GPL-3.0 bzw. ohne Lizenzangabe). „Fehlender Keyframe“ (⌥⌘7/⌃⌥⌘9) läuft ab 1.7.11 auf derselben
+    Emulation. Gemessen (1080p): Klassisch Mittel 4,9 ms / p95 7,0 ms, 4× 6,2 / 8,8 ms, 20× 10,5 / 15,8 ms,
+    Paketverlust 5,5 / 7,7 ms. Kontaktbogen: `docs/datamosh-live.png` (älter: `docs/datamosh-stile.png`).
   - **Galerie** (Galerie-Leiste unter der Vorschau): Jeder Freeze wird automatisch mit Vorschaubild gespeichert (Name „Standbild · Datum“ bzw.
     „Schleife 3 s · Datum“). Klick sendet ihn, Rechtsklick: Senden, Umbenennen …, Auswählen, Löschen (in den Papierkorb).
     **Mehrfachauswahl** (ab 1.6.7): ⌘-Klick schaltet einen Freeze in die Auswahl, ⇧-Klick wählt einen Bereich, ⌘A alle
