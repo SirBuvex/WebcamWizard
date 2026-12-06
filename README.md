@@ -525,7 +525,7 @@ einem Kamera-Bericht:
 
 Der Bericht liest nur: App- und macOS-Version, Modell, USB-IDs, PTP-DeviceInfo (Firmware,
 unterstützte Befehle, Events, Properties), die Live-View-Größen (0x9414), jede bekannte Einstellung
-(0x9108/0x9402) als Hex mit Ergebniscode sowie Größe und die ersten 64 Byte Kopfdaten von drei
+(0x9108/0x9402) als Hex mit Ergebniscode sowie Größe und Kopfdaten (bis 1024 Byte vor dem JPEG) von drei
 Live-Bildern. Er enthält **keine Bilddaten und keine Seriennummer** und verstellt nichts an der
 Kamera. Läuft Live View, beschreibt er nur Bilder, die die App ohnehin holt – die Ausgabe bleibt
 unberührt. Ist Live View aus, startet er es kurz (ohne Größenwechsel) und stoppt es wieder.
