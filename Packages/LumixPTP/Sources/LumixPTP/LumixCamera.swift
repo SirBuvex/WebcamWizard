@@ -384,6 +384,7 @@ public actor LumixCamera {
                 try await Task.sleep(nanoseconds: 20_000_000)
                 continue
             }
+            if frameSamplesWanted > 0 { recordFrameSample(data, responseCode: response.code) }
             guard response.isOK else {
                 throw PTPError(operation: PanasonicOp.liveviewImage, responseCode: response.code, underlying: nil)
             }
@@ -391,6 +392,78 @@ public actor LumixCamera {
             return jpeg
         }
         throw PTPError(operation: PanasonicOp.liveviewImage, responseCode: PTPResponseCode.deviceBusy, underlying: nil)
+    }
+
+    // Diagnostics (camera report): read-only, never changes a setting or the live view size.
+
+    /// Frames still to be described by `recordFrameSample` (0 = none wanted, no extra work per frame).
+    private var frameSamplesWanted = 0
+    private var frameSamples: [LiveFrameSample] = []
+
+    private func recordFrameSample(_ data: Data, responseCode: UInt16) {
+        frameSamples.append(LiveFrameSample(data: data, responseCode: responseCode))
+        frameSamplesWanted -= 1
+    }
+
+    /// Describes the next `count` frames that the running live view (the app's frame pump)
+    /// fetches anyway. Sends no PTP command itself, so the stream is not touched.
+    /// Returns fewer samples when the frames do not arrive within `timeout`.
+    public func sampleRunningLiveView(count: Int, timeout: TimeInterval = 3) async -> [LiveFrameSample] {
+        frameSamples = []
+        frameSamplesWanted = count
+        defer { frameSamplesWanted = 0 }
+        let deadline = Date().addingTimeInterval(timeout)
+        while frameSamples.count < count, Date() < deadline, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        return Array(frameSamples.prefix(count))
+    }
+
+    /// Starts live view only for the report, fetches `count` frames and stops it again.
+    /// Unlike `startLiveView` it never sets a size. Refuses (nil) while live view is running.
+    /// Returns the samples and, if one occurred, the first error.
+    public func sampleTemporaryLiveView(count: Int) async -> (samples: [LiveFrameSample], error: Error?)? {
+        guard !liveViewRunning else { return nil }
+        var samples: [LiveFrameSample] = []
+        var firstError: Error?
+        do {
+            try await run(PanasonicOp.liveview, [PanasonicOp.liveviewStart])
+        } catch {
+            return ([], error)
+        }
+        liveViewRunning = true
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        var tries = 0
+        while samples.count < count, tries < count * 25 {
+            tries += 1
+            do {
+                let (data, response) = try await transport.send(PTPCommand(code: PanasonicOp.liveviewImage), outData: nil)
+                if response.code == PTPResponseCode.deviceBusy {
+                    try? await Task.sleep(nanoseconds: 20_000_000)
+                    continue
+                }
+                samples.append(LiveFrameSample(data: data, responseCode: response.code))
+                try? await Task.sleep(nanoseconds: 40_000_000)
+            } catch {
+                firstError = error
+                break
+            }
+        }
+        if samples.count < count, firstError == nil {
+            firstError = PTPError(operation: PanasonicOp.liveviewImage, responseCode: PTPResponseCode.deviceBusy, underlying: nil)
+        }
+        liveViewRunning = false
+        if !LumixCameraError.isFatal(firstError ?? CancellationError()) {
+            do { try await run(PanasonicOp.liveview, [PanasonicOp.liveviewStop]) } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        return (samples, firstError)
+    }
+
+    /// PTP GetDeviceInfo (0x1001): supported operations, events and properties, model, firmware.
+    public func deviceInfo() async throws -> PTPDeviceInfo {
+        PTPDeviceInfo.parse(try await run(PTPOp.getDeviceInfo))
     }
 
     public func liveViewSizes() async throws -> [LiveViewSize] {

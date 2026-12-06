@@ -511,6 +511,24 @@ Diagnose mit `lumix-probe` (die App vorher beenden, es darf nur eine App mit der
 | `LUMIX_SIZECHANGE=1 swift run … lumix-probe` | Größe bei laufendem Bild mehrfach wechseln |
 | `LUMIX_PROPS=1 swift run … lumix-probe` | rohe Antworten der Belichtungs- und Modus-Properties |
 | `LUMIX_WBTEST=1 swift run … lumix-probe` | Farbtemperatur testweise setzen und zurückstellen |
+| `LUMIX_REPORT=~/Desktop/bericht.txt swift run … lumix-probe` | Kamera-Bericht wie in der App (siehe unten) |
+
+## Andere Lumix-Modelle testen
+
+Entwickelt und getestet ist die App mit einer DC-GH7. Andere Modelle (GH5, G9, S5, S9 …) sprechen
+dasselbe Panasonic-PTP, unterscheiden sich aber im Detail. Wer ein anderes Modell hat, hilft mit
+einem Kamera-Bericht:
+
+1. Kamera auf USB-Modus „PC(Tether)“ stellen, anschließen, WebcamWizard starten.
+2. Kamera-Tab → Abschnitt „Diagnose“ → **Kamera-Bericht exportieren…** und die Textdatei sichern.
+3. Die Datei als Issue auf GitHub anhängen.
+
+Der Bericht liest nur: App- und macOS-Version, Modell, USB-IDs, PTP-DeviceInfo (Firmware,
+unterstützte Befehle, Events, Properties), die Live-View-Größen (0x9414), jede bekannte Einstellung
+(0x9108/0x9402) als Hex mit Ergebniscode sowie Größe und Kopfdaten (bis 1024 Byte vor dem JPEG) von drei
+Live-Bildern. Er enthält **keine Bilddaten und keine Seriennummer** und verstellt nichts an der
+Kamera. Läuft Live View, beschreibt er nur Bilder, die die App ohnehin holt – die Ausgabe bleibt
+unberührt. Ist Live View aus, startet er es kurz (ohne Größenwechsel) und stoppt es wieder.
 
 ## Fehlersuche
 

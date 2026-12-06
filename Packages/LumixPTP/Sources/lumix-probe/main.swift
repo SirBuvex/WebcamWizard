@@ -285,6 +285,19 @@ MainActor.assumeIsolated {
     finder.onLog = { log($0) }
     finder.onConnect = { camera, name in
         Task { @MainActor in
+            // LUMIX_REPORT=<datei>: Kamera-Bericht wie in der App (nur lesend, ohne Bilddaten/Seriennummer).
+            if let path = ProcessInfo.processInfo.environment["LUMIX_REPORT"] {
+                let report = await camera.makeReport(CameraReportContext(
+                    appName: "lumix-probe", appVersion: "–", cameraName: name, liveFrames: .temporaryLiveView))
+                do {
+                    try report.text.write(toFile: path, atomically: true, encoding: .utf8)
+                    log("Kamera-Bericht gespeichert in \(path)")
+                    exit(0)
+                } catch {
+                    log("FEHLER: \(error)")
+                    exit(1)
+                }
+            }
             if ProcessInfo.processInfo.environment["LUMIX_EXPERIMENT"] != nil { await experiment(camera) }
             if ProcessInfo.processInfo.environment["LUMIX_MOVCONFIG"] != nil { await movieConfig(camera) }
             if ProcessInfo.processInfo.environment["LUMIX_WBTEST"] != nil { await whiteBalanceTest(camera) }

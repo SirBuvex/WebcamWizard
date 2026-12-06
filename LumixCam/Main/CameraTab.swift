@@ -58,6 +58,30 @@ private struct LumixCameraSections: View {
         if connected, model.setting(.afMode) != nil || model.setting(.afArea) != nil {
             Section("Fokusmodus") { FocusModeControls() }
         }
+
+        Section("Diagnose") { CameraReportControls() }
+    }
+}
+
+/// "Kamera-Bericht exportieren…": read-only diagnostic data for owners of other Lumix models.
+private struct CameraReportControls: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let connected = model.cameraName != nil
+        HStack {
+            Button("Kamera-Bericht exportieren…") { Task { await model.exportCameraReport() } }
+                .disabled(!connected || model.reportRunning)
+                .help(connected
+                      ? "Liest Modell, Firmware und unterstützte Befehle aus und sichert sie als Textdatei. Die Kamera wird dabei nicht verstellt."
+                      : "Keine Kamera verbunden")
+            if model.reportRunning {
+                ProgressView().controlSize(.small)
+            }
+        }
+        Text("Für andere Lumix-Modelle: Der Bericht hilft uns, deine Kamera zu unterstützen. Er enthält keine Bilder und keine Seriennummer.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 }
 

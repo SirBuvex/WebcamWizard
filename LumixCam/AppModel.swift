@@ -3,6 +3,7 @@ import AVFoundation
 import CoreGraphics
 import Foundation
 import LumixPTP
+import UniformTypeIdentifiers
 
 /// One camera setting as shown in the UI.
 struct SettingState: Identifiable {
@@ -525,6 +526,10 @@ final class AppModel: ObservableObject {
     /// Identifies the running size change; a size change of a dropped session must not clear
     /// `changingSize` for a newer one.
     private var sizeChange = 0
+    /// True while the camera report collects its data (button disabled meanwhile).
+    @Published private(set) var reportRunning = false
+    /// True while the report has live view started for itself (live view off otherwise).
+    private var reportOwnsLiveView = false
 
     /// The real app model: finds the Lumix, connects the virtual camera, runs the timers.
     convenience init() {
@@ -838,6 +843,8 @@ final class AppModel: ObservableObject {
     func setLiveView(_ on: Bool) async {
         // No live view start/stop while the size changes: the pump must stay stopped until
         // the size change is done (concurrent frame requests crash the GH7).
+        // The camera report briefly runs live view itself (only while it is off): wait for it.
+        for _ in 0 ..< 100 where reportOwnsLiveView { try? await Task.sleep(nanoseconds: 100_000_000) }
         guard let camera, !changingSize else { return }
         if on, liveViewOn || liveViewStarting { return } // already running or starting
         let session = self.session
@@ -1060,6 +1067,60 @@ final class AppModel: ObservableObject {
         guard isCurrent(camera, session), liveViewOn else { return }
         lastFrameAt = Self.now()
         startPump(camera, session: session)
+    }
+
+    // MARK: Camera report
+
+    /// Collects the read-only camera report (see `LumixCamera.makeReport`) and offers to save it.
+    /// While live view runs, the report only describes frames the pump fetches anyway, so the
+    /// output is not touched. While it is off (nothing from the Lumix goes out) it is started
+    /// briefly without a size change. Starting, a size change or a reported problem: no frames.
+    func exportCameraReport() async {
+        guard let camera, !reportRunning else { return }
+        let session = self.session
+        reportRunning = true
+        defer { reportRunning = false }
+        let liveFrames: CameraReportLiveFrames
+        if liveViewStarting || changingSize {
+            liveFrames = .skip(reason: "Live View startete gerade oder wechselte die Größe.")
+        } else if liveViewOn, pumpTask != nil {
+            liveFrames = .fromRunningLiveView
+        } else if liveViewOn {
+            liveFrames = .skip(reason: "Live View ist an, liefert aber gerade keine Bilder.")
+        } else if connectionProblem != nil {
+            liveFrames = .skip(reason: "Die App meldet ein Verbindungsproblem.")
+        } else {
+            liveFrames = .temporaryLiveView
+            reportOwnsLiveView = true
+        }
+        let info = Bundle.main.infoDictionary
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        append("Kamera-Bericht wird erstellt …")
+        let report = await camera.makeReport(CameraReportContext(
+            appName: "WebcamWizard", appVersion: version, cameraName: cameraName, liveFrames: liveFrames))
+        reportOwnsLiveView = false
+        if !isCurrent(camera, session) { append("Kamera-Bericht: Die Verbindung hat während des Berichts gewechselt.") }
+        saveCameraReport(report)
+    }
+
+    private func saveCameraReport(_ report: CameraReport) {
+        let panel = NSSavePanel()
+        panel.title = "Kamera-Bericht sichern"
+        panel.message = "Der Bericht enthält keine Bilddaten und keine Seriennummer."
+        panel.nameFieldStringValue = report.suggestedFileName
+        panel.allowedContentTypes = [.plainText]
+        panel.canCreateDirectories = true
+        panel.begin { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            MainActor.assumeIsolated {
+                do {
+                    try report.text.write(to: url, atomically: true, encoding: .utf8)
+                    self?.append("Kamera-Bericht gesichert: \(url.lastPathComponent)")
+                } catch {
+                    self?.append("Kamera-Bericht konnte nicht gesichert werden: \(error.localizedDescription)")
+                }
+            }
+        }
     }
 
     // MARK: Health
