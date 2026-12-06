@@ -389,14 +389,136 @@ final class DeviceInfoTests: XCTestCase {
         XCTAssertEqual(sample.header, header)
         XCTAssertEqual(sample.totalBytes, 49)
 
-        let noJPEG = LiveFrameSample(data: Data(repeating: 1, count: 100), responseCode: PTPResponseCode.ok)
+        let noJPEG = LiveFrameSample(data: Data(repeating: 1, count: 2000), responseCode: PTPResponseCode.ok)
         XCTAssertNil(noJPEG.jpegOffset)
         XCTAssertEqual(noJPEG.header.count, LiveFrameSample.headerLimit)
+    }
+
+    func testHeaderKeepsAllBytesBeforeJPEGUpToLimit() {
+        // 308 bytes header (as on the GH7): kept completely, nothing from FF D8 on.
+        let gh7 = Self.gh7Frame(jpegLength: 100)
+        let s = LiveFrameSample(data: gh7, responseCode: PTPResponseCode.ok)
+        XCTAssertEqual(s.jpegOffset, 308)
+        XCTAssertEqual(s.header.count, 308)
+        XCTAssertNil(s.header.firstRange(of: Data([0xFF, 0xD8])))
+
+        // JPEG later than the limit: capped at 1024, still never reaching the JPEG.
+        let late = Data(repeating: 0x11, count: 3000) + Data([0xFF, 0xD8, 1, 2, 0xFF, 0xD9])
+        let l = LiveFrameSample(data: late, responseCode: PTPResponseCode.ok)
+        XCTAssertEqual(l.header.count, 1024)
+        XCTAssertEqual(l.jpegOffset, 3000)
+
+        // Every JPEG position: the header ends exactly before it (or at the limit).
+        for start in 0 ..< 1100 where start % 37 == 0 {
+            let d = Data(repeating: 0x22, count: start) + Data([0xFF, 0xD8, 9, 9, 0xFF, 0xD9])
+            let x = LiveFrameSample(data: d, responseCode: PTPResponseCode.ok)
+            XCTAssertEqual(x.header.count, min(start, LiveFrameSample.headerLimit))
+            XCTAssertNil(x.header.firstRange(of: Data([0xFF, 0xD8])))
+        }
+    }
+
+    /// GH7-like frame: tags [tag][length][01 00 01 00][value], header padded to 308 bytes, then the JPEG.
+    static func gh7Frame(jpegLength: Int) -> Data {
+        var w = ByteWriter()
+        func tag(_ t: UInt32, _ value: Data) {
+            w.u32(t); w.u32(UInt32(value.count)); w.bytes(Data([1, 0, 1, 0])); w.bytes(value)
+        }
+        func u32(_ v: UInt32) -> Data { var x = ByteWriter(); x.u32(v); return x.data }
+        tag(0x1700_0000, u32(7))
+        tag(0x1700_0001, u32(308))
+        tag(0x1700_0002, u32(UInt32(jpegLength + 12)))
+        tag(0x1700_0003, Data(repeating: 0x05, count: 0x50))
+        var header = w.data
+        header.append(Data(repeating: 0, count: 308 - header.count))
+        var jpeg = Data([0xFF, 0xD8])
+        jpeg.append(Data(repeating: 0x42, count: jpegLength - 4))
+        jpeg.append(Data([0xFF, 0xD9]))
+        return header + jpeg + Data(repeating: 0, count: 12)
+    }
+
+    func testParsesGH7HeaderTags() throws {
+        let s = LiveFrameSample(data: Self.gh7Frame(jpegLength: 1000), responseCode: PTPResponseCode.ok)
+        let parsed = try XCTUnwrap(LiveFrameSample.parseTags(s.header))
+        XCTAssertEqual(parsed.layout, .attributesThenValue)
+        XCTAssertEqual(parsed.tags.map(\.tag), [0x1700_0000, 0x1700_0001, 0x1700_0002, 0x1700_0003])
+        XCTAssertEqual(parsed.tags[1].number, 308)
+        XCTAssertEqual(parsed.tags[2].number, 1012)
+        XCTAssertEqual(parsed.tags[3].value.count, 0x50)
+        XCTAssertEqual(parsed.tags[0].attributes, Data([1, 0, 1, 0]))
+    }
+
+    func testTagParserGivesUpOnGarbage() {
+        XCTAssertNil(LiveFrameSample.parseTags(Data()))
+        XCTAssertNil(LiveFrameSample.parseTags(Data(repeating: 0, count: 64)))
+        var w = ByteWriter()
+        w.u32(0x1700_0000); w.u32(0xFFFF_FF00) // absurd length
+        w.bytes(Data(repeating: 1, count: 40))
+        XCTAssertNil(LiveFrameSample.parseTags(w.data))
+        var rng = SystemRandomNumberGenerator()
+        for _ in 0 ..< 300 {
+            let bytes = (0 ..< Int.random(in: 0 ..< 300, using: &rng)).map { _ in UInt8.random(in: 0 ... 255, using: &rng) }
+            if let p = LiveFrameSample.parseTags(Data(bytes)) { XCTAssertLessThanOrEqual(p.end, bytes.count) }
+        }
     }
 
     func testReportFileName() {
         let report = CameraReport(createdAt: Date(timeIntervalSince1970: 0), model: "DC-GH7 / X", text: "")
         XCTAssertTrue(report.suggestedFileName.hasPrefix("Kamera-Bericht-DC-GH7---X-"))
         XCTAssertTrue(report.suggestedFileName.hasSuffix(".txt"))
+    }
+}
+
+/// Answers by opcode, records everything sent.
+final class ScriptedTransport: PTPTransport, @unchecked Sendable {
+    var sent: [PTPCommand] = []
+    let answer: (PTPCommand) -> (Data, UInt16)
+
+    init(_ answer: @escaping (PTPCommand) -> (Data, UInt16)) { self.answer = answer }
+
+    func send(_ command: PTPCommand, outData: Data?) async throws -> (data: Data, response: PTPResponse) {
+        sent.append(command)
+        let (data, code) = answer(command)
+        return (data, PTPResponse(code: code))
+    }
+}
+
+final class CameraReportTests: XCTestCase {
+    func testReportSummaryAndReadOnly() async {
+        let frame = DeviceInfoTests.gh7Frame(jpegLength: 500)
+        let t = ScriptedTransport { cmd in
+            switch cmd.code {
+            case PanasonicOp.listProperty where cmd.params.first == LumixSetting.zebra.readCode:
+                return (Data(), PTPResponseCode.operationNotSupported)
+            case PanasonicOp.liveviewImage: return (frame, PTPResponseCode.ok)
+            default: return (Data(), PTPResponseCode.ok)
+            }
+        }
+        let camera = LumixCamera(transport: t)
+        let report = await camera.makeReport(CameraReportContext(appName: "Test", appVersion: "1", cameraName: "DC-GH7",
+                                                                 liveFrames: .temporaryLiveView))
+        let text = report.text
+        XCTAssertTrue(text.contains("== Unterstützung (getestet) =="))
+        XCTAssertTrue(text.contains("Panasonic meldet Herstellerbefehle nicht in GetDeviceInfo"))
+        XCTAssertTrue(text.contains("✓ 0x9706 Live-Bild: OK, 3/3"))
+        XCTAssertTrue(text.contains("✓ 0x9414 Live-View-Größen: OK"))
+        // The failure is listed before the successes, and the summary comes before the details.
+        let fail = text.range(of: "✗ 0x9108 Zebras (Liste): OperationNotSupported")
+        let firstOK = text.range(of: "✓ ")
+        let details = text.range(of: "== GetDeviceInfo (0x1001) ==")
+        XCTAssertNotNil(fail)
+        if let fail, let firstOK, let details {
+            XCTAssertLessThan(fail.lowerBound, firstOK.lowerBound)
+            XCTAssertLessThan(firstOK.lowerBound, details.lowerBound)
+        }
+        XCTAssertTrue(text.contains("Kamera meldet JPEG ab Byte 308, Länge 512; gefunden (FFD8…FFD9): ab Byte 308, Länge 500"))
+        // No picture bytes: the JPEG filler 0x42 never appears as a hex run, no FF D8 in any dump.
+        XCTAssertFalse(text.contains("ff d8"))
+        XCTAssertFalse(text.contains("42 42 42 42"))
+        // Read-only: no set property, set size, AF or rec control.
+        let writes: Set<UInt16> = [PanasonicOp.setProperty, PanasonicOp.setLiveViewParameters,
+                                   PanasonicOp.recCtrlAFAE, PanasonicOp.recCtrlWithData]
+        XCTAssertTrue(t.sent.allSatisfy { !writes.contains($0.code) })
+        // Live view started and stopped again.
+        XCTAssertEqual(t.sent.filter { $0.code == PanasonicOp.liveview }.map(\.params), [[PanasonicOp.liveviewStart], [PanasonicOp.liveviewStop]])
     }
 }
