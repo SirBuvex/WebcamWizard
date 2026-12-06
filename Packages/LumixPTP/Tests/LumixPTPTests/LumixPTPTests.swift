@@ -272,3 +272,131 @@ final class RecCtrlTests: XCTestCase {
         XCTAssertEqual(t.sent.map(\.params), [[PanasonicOp.afAreaStart], [PanasonicOp.afAreaEnd]])
     }
 }
+
+final class DeviceInfoTests: XCTestCase {
+    /// Builds a GetDeviceInfo payload as a camera would send it.
+    private func deviceInfoBytes(serial: String = "XY1234567") -> (data: Data, serialOffset: Int) {
+        var w = ByteWriter()
+        func str(_ s: String) {
+            guard !s.isEmpty else { w.bytes(Data([0])); return }
+            let units = Array(s.utf16) + [0]
+            w.bytes(Data([UInt8(units.count)]))
+            units.forEach { w.u16($0) }
+        }
+        func arr(_ a: [UInt16]) { w.u32(UInt32(a.count)); a.forEach { w.u16($0) } }
+        w.u16(100)              // StandardVersion
+        w.u32(0x1C)             // VendorExtensionID (Panasonic)
+        w.u16(100)              // VendorExtensionVersion
+        str("panasonic.co.jp: 1.0")
+        w.u16(0)                // FunctionalMode
+        arr([0x1001, 0x1002, 0x9412, 0x9706])
+        arr([0x4002, 0xC108])
+        arr([0x5001])
+        arr([])
+        arr([0x3801])
+        str("Panasonic")
+        str("DC-GH7")
+        str("1.4")
+        let serialOffset = w.data.count
+        str(serial)
+        return (w.data, serialOffset)
+    }
+
+    func testParsesAllFields() {
+        let (data, serialOffset) = deviceInfoBytes()
+        let info = PTPDeviceInfo.parse(data)
+        XCTAssertTrue(info.complete)
+        XCTAssertNil(info.failure)
+        XCTAssertEqual(info.standardVersion, 100)
+        XCTAssertEqual(info.vendorExtensionID, 0x1C)
+        XCTAssertEqual(info.vendorExtensionDesc, "panasonic.co.jp: 1.0")
+        XCTAssertEqual(info.operations, [0x1001, 0x1002, 0x9412, 0x9706])
+        XCTAssertEqual(info.events, [0x4002, 0xC108])
+        XCTAssertEqual(info.deviceProperties, [0x5001])
+        XCTAssertEqual(info.captureFormats, [])
+        XCTAssertEqual(info.imageFormats, [0x3801])
+        XCTAssertEqual(info.manufacturer, "Panasonic")
+        XCTAssertEqual(info.model, "DC-GH7")
+        XCTAssertEqual(info.deviceVersion, "1.4")
+        XCTAssertTrue(info.hasSerialNumber)
+        XCTAssertEqual(info.safePrefixLength, serialOffset)
+    }
+
+    func testSerialNumberNeverInSafePrefixOrReport() {
+        let serial = "SECRET42"
+        let (data, _) = deviceInfoBytes(serial: serial)
+        let info = PTPDeviceInfo.parse(data)
+        let safe = data.prefix(info.safePrefixLength)
+        let serialBytes = Data(Array(serial.utf16).flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })
+        XCTAssertNil(safe.range(of: serialBytes))
+        let text = LumixCamera.describe(info, dataCount: data.count).joined(separator: "\n")
+        XCTAssertFalse(text.contains(serial))
+    }
+
+    func testAcceptsContainerHeader() {
+        let (payload, _) = deviceInfoBytes()
+        var w = ByteWriter()
+        w.u32(UInt32(payload.count + 12))
+        w.u16(PTPContainerType.data.rawValue)
+        w.u16(0x1001)
+        w.u32(1)
+        w.bytes(payload)
+        XCTAssertEqual(PTPDeviceInfo.parse(w.data).model, "DC-GH7")
+    }
+
+    func testTruncatedDataKeepsWhatWasRead() {
+        let (data, _) = deviceInfoBytes()
+        // Every truncation must parse without trapping and never claim completeness early.
+        for n in 0 ..< data.count {
+            let info = PTPDeviceInfo.parse(data.prefix(n))
+            XCTAssertLessThanOrEqual(info.safePrefixLength, n)
+            if info.complete { XCTFail("complete at \(n) bytes") }
+        }
+        let cut = PTPDeviceInfo.parse(data.prefix(30))
+        XCTAssertEqual(cut.vendorExtensionID, 0x1C)
+        XCTAssertNil(cut.model)
+        XCTAssertNotNil(cut.failure)
+    }
+
+    func testRejectsHugeArrayCount() {
+        var w = ByteWriter()
+        w.u16(100); w.u32(0x1C); w.u16(100)
+        w.bytes(Data([0]))      // empty description
+        w.u16(0)
+        w.u32(0xFFFF_FFFF)      // absurd operation count
+        w.u16(0x1001)
+        let info = PTPDeviceInfo.parse(w.data)
+        XCTAssertNil(info.operations)
+        XCTAssertFalse(info.complete)
+        XCTAssertNotNil(info.failure)
+    }
+
+    func testRandomGarbageDoesNotTrap() {
+        var rng = SystemRandomNumberGenerator()
+        for _ in 0 ..< 500 {
+            let bytes = (0 ..< Int.random(in: 0 ..< 200, using: &rng)).map { _ in UInt8.random(in: 0 ... 255, using: &rng) }
+            let info = PTPDeviceInfo.parse(Data(bytes))
+            XCTAssertLessThanOrEqual(info.safePrefixLength, bytes.count)
+        }
+    }
+
+    func testFrameSampleKeepsOnlyHeader() {
+        let header = Data((0 ..< 40).map { UInt8($0) })
+        let jpeg = Data([0xFF, 0xD8, 0x11, 0x22, 0x33, 0xFF, 0xD9])
+        let sample = LiveFrameSample(data: header + jpeg + Data([0, 0]), responseCode: PTPResponseCode.ok)
+        XCTAssertEqual(sample.jpegOffset, 40)
+        XCTAssertEqual(sample.jpegBytes, 7)
+        XCTAssertEqual(sample.header, header)
+        XCTAssertEqual(sample.totalBytes, 49)
+
+        let noJPEG = LiveFrameSample(data: Data(repeating: 1, count: 100), responseCode: PTPResponseCode.ok)
+        XCTAssertNil(noJPEG.jpegOffset)
+        XCTAssertEqual(noJPEG.header.count, LiveFrameSample.headerLimit)
+    }
+
+    func testReportFileName() {
+        let report = CameraReport(createdAt: Date(timeIntervalSince1970: 0), model: "DC-GH7 / X", text: "")
+        XCTAssertTrue(report.suggestedFileName.hasPrefix("Kamera-Bericht-DC-GH7---X-"))
+        XCTAssertTrue(report.suggestedFileName.hasSuffix(".txt"))
+    }
+}
